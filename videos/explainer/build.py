@@ -78,7 +78,7 @@ def src_of(tn):
         acc += e - s
     return keep[-1][1]
 OUT_JOINS = [out_of(j) for j in JOINS]
-CTA_HOLD = 2.0
+CTA_HOLD = 3.0
 TOTAL = BODY + CTA_HOLD
 TW = lambda i: out_of(words[i][0])
 print(f"{len(keep)} pieces, body {BODY:.1f}s (raw {DUR:.1f}s)")
