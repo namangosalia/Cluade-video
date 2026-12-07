@@ -52,7 +52,7 @@ for i, q in enumerate(np.append(rms < SIL, False)):
             k = 0.50 if any(e - 0.2 <= q0 <= e + 0.35 for e in ends) else 0.34
             if q1 - q0 > k: cuts.append((q0 + k / 2, q1 - k / 2))
         s_ = None
-END_SRC = words[-1][1] + 0.4
+END_SRC = DUR                                       # keep the last line whole: "...karne ka tarika kya hai?" ends at the clip's end
 keep, t0 = [], 0.0
 for s, e in sorted(cuts):
     if s > t0 + 0.04 and s < END_SRC: keep.append((t0, s))
@@ -73,7 +73,7 @@ def src_of(tn):
         acc += e - s
     return keep[-1][1]
 OUT_JOINS = [out_of(j) for j in JOINS]
-END_XF, CTA_HOLD = 0.5, 2.0
+END_XF, CTA_HOLD = 0.8, 2.3                         # slow fade, then LEARN MORE on screen for 2 s
 TOTAL = BODY + END_XF + CTA_HOLD
 print(f"{len(keep)} pieces, body {BODY:.1f}s (raw {DUR:.1f}s)")
 
@@ -167,6 +167,7 @@ for i, (w0, w1, text) in enumerate(SENT):
         nx = out_of(words[SENT[i + 1][0]][0]) - 0.05
         if nx - e < 0.6: e = nx
     caps.append((s, e, cap_layer(text)))
+caps[-1] = (caps[-1][0], BODY + 0.4, caps[-1][2])                 # the last line stays up until the fade
 _g = np.linspace(0, 1, BAND_H, dtype=np.float32)
 BAND = (0.55 + 0.37 * np.clip(_g * 2.2, 0, 1))[:, None, None]          # dark band: hides the podcast's own subtitles
 
@@ -245,8 +246,8 @@ for fi in range(int(round(TOTAL * FPS))):
                 m = ease((tn - (h0 - 0.5)) / 0.5) * (1 - ease((tn - h1) / 0.5))
                 fr = fr * (1 - m) + heart_frame(tn - (h0 - 0.5), mood) * m
         if tn < 0.4: fr = fr * ease(tn / 0.4)
-        last = fr.copy()
         fr[BAND_Y:BAND_Y + BAND_H] *= (1 - BAND)
+        last = fr.copy()                                       # (with the band, so the podcast's subtitle stays hidden at the end)
         for s, e, L in caps:
             if s <= tn < e:
                 put(fr, L, 0, BAND_Y, ease((tn - s) / 0.15) * (1 - ease((tn - (e - 0.15)) / 0.15))); break
@@ -258,7 +259,7 @@ for fi in range(int(round(TOTAL * FPS))):
         u = tn - BODY
         if blur is None: blur = cv2.GaussianBlur(last, (0, 0), 26) * 0.55
         mb = ease(u / END_XF); fr = last * (1 - mb) + blur * mb
-        ca = ease((u - 0.15) / 0.35)
+        ca = ease((u - 0.0) / 0.3)
         if ca > 0: put(fr, CTA, (W - CTA.shape[1]) // 2, (H - CTA.shape[0]) // 2, ca)
     enc.stdin.write(np.clip(fr, 0, 255).astype(np.uint8).tobytes())
 enc.stdin.close(); enc.wait()
