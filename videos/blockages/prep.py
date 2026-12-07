@@ -33,7 +33,7 @@ for name in sorted(os.listdir(os.path.join(HERE, "raw"))):
     N = len(hists)
     cuts = [0] + [k for k in range(1, N) if cv2.compareHist(hists[k - 1], hists[k], cv2.HISTCMP_BHATTACHARYYA) > 0.35] + [N]
     CW = int(round(SH * 9 / 16 / 2) * 2)
-    TH = 640; TW = int(round(TH * 9 / 16 / 2) * 2)          # every shot: stop above the podcast's question subtitles
+    TH = 596; TW = int(round(TH * 9 / 16 / 2) * 2)          # every shot: stop above the podcast's question subtitles
     xs = np.zeros(N, np.float32); hs = np.full(N, SH); ws = np.full(N, CW)
     for a, b in zip(cuts, cuts[1:]):
         ks = [k for k in range(a, b) if faces[k] is not None]
