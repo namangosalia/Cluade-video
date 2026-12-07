@@ -36,7 +36,7 @@ CLIPS = [(23.38, 29.45),                              # precap
          (0.0, 29.45)]                                # the full answer
 CUTS = [(11.66, 20.00),                               # removed on request (diabetic / insulin resistance line), transcription-checked
         (7.50, 7.94),                                 # "and their, you know, cholesterol"
-        (24.44, 25.64)]                               # repeated "That's not the case."
+        (24.57, 25.64)]                               # repeated "That's not the case."
 rms = np.array([20 * np.log10(np.sqrt(np.mean(a16[i:i + 400] ** 2)) + 1e-9) for i in range(0, len(a16), 160)])
 SIL = -40.0                                            # podcast: pauses sit below -45 dB, speech around -15
 ends = [wd[1] for wd in words if wd[2].strip().endswith((".", "?", "!", ","))]
@@ -88,20 +88,33 @@ print(f"{len(timeline)} pieces, body {BODY:.1f}s")
 # ---------------------------------------------------------------- close-up framing (face tracked, smoothed)
 fc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
 cap = cv2.VideoCapture(comb); SW, SH = int(cap.get(3)), int(cap.get(4)); N = int(cap.get(7))
-fx, fy, fs = [], [], []
+# per camera shot (the podcast cuts between cameras): face tracked and smoothed inside each shot only
+faces, hists = [], []
 for k in range(N):
     ok, f = cap.read()
     if not ok: break
-    if k % 3: continue
-    d = fc.detectMultiScale(cv2.cvtColor(cv2.resize(f, (SW // 2, SH // 2)), cv2.COLOR_BGR2GRAY), 1.1, 5, minSize=(30, 30))
-    if len(d):
-        b = max(d, key=lambda b: b[2]); fx.append((k, (b[0] + b[2] / 2) * 2)); fy.append((k, (b[1] + b[3] / 2) * 2)); fs.append(b[2] * 2)
-ks = [k for k, _ in fx]
-ker = np.exp(-0.5 * (np.arange(-60, 61) / 25.0) ** 2); ker /= ker.sum()
-sm = lambda v: np.convolve(np.pad(v, 60, mode="edge"), ker, mode="same")[60:-60]
-FX = sm(np.interp(np.arange(N), ks, [v for _, v in fx])); FY = sm(np.interp(np.arange(N), ks, [v for _, v in fy]))
-FS = float(np.median(fs))
-CH = float(np.clip(FS * 3.2, 420, SH)); CW = CH * 9 / 16       # tight, like the reference
+    small = cv2.resize(f, (SW // 2, SH // 2), interpolation=cv2.INTER_AREA)
+    hh_ = cv2.calcHist([cv2.cvtColor(small, cv2.COLOR_BGR2HSV)], [0, 1], None, [32, 32], [0, 180, 0, 256]); hists.append(cv2.normalize(hh_, hh_).flatten())
+    d = fc.detectMultiScale(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), 1.1, 5, minSize=(30, 30))
+    big = [b for b in d if b[2] > 40]
+    left = [b for b in big if b[0] + b[2] / 2 < SW / 4]                 # split-screen shots: Naman is the left half
+    right = [b for b in big if b[0] + b[2] / 2 > SW / 4]
+    if left and right: faces.append(max(left, key=lambda b: b[2]))
+    else: faces.append(max(d, key=lambda b: b[2]) if len(d) else None)
+N = len(hists)
+shots = [0] + [k for k in range(1, N) if cv2.compareHist(hists[k - 1], hists[k], cv2.HISTCMP_BHATTACHARYYA) > 0.35] + [N]
+FX, FY, FSZ = np.zeros(N), np.zeros(N), np.zeros(N)
+for a_, b_ in zip(shots, shots[1:]):
+    ks = [k for k in range(a_, b_) if faces[k] is not None]
+    if ks:
+        med = lambda v: np.array([np.median(v[max(0, j - 6):j + 7]) for j in range(len(v))])
+        ker = np.exp(-0.5 * (np.arange(-40, 41) / 20.0) ** 2); ker /= ker.sum()
+        sm = lambda v: np.convolve(np.pad(v, 40, mode="edge"), ker, mode="same")[40:-40]
+        FX[a_:b_] = sm(np.interp(np.arange(a_, b_), ks, med(np.array([(faces[k][0] + faces[k][2] / 2) * 2 for k in ks], np.float32))))
+        FY[a_:b_] = sm(np.interp(np.arange(a_, b_), ks, med(np.array([(faces[k][1] + faces[k][3] / 2) * 2 for k in ks], np.float32))))
+        FSZ[a_:b_] = float(np.median([faces[k][2] * 2 for k in ks]))
+    else:
+        FX[a_:b_], FY[a_:b_], FSZ[a_:b_] = SW / 2, SH * 0.4, SH / 3
 cap = cv2.VideoCapture(comb); _pos = [0]; _cur = [None]
 def frame_at(k):
     if _pos[0] != k: cap.set(cv2.CAP_PROP_POS_FRAMES, k)
@@ -109,7 +122,7 @@ def frame_at(k):
     if ok: _cur[0] = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
     return _cur[0]
 def closeup(k, z=1.0):
-    ch = CH / z; cw = ch * 9 / 16
+    ch = float(np.clip(FSZ[k] * 3.0, 420, SH)) / z; cw = ch * 9 / 16
     x0 = float(np.clip(FX[k] - cw / 2, 0, SW - cw)); y0 = float(np.clip(FY[k] - ch * 0.36, 0, SH - ch))
     sc = W / cw
     M = np.array([[sc, 0, -x0 * sc], [0, sc, -y0 * sc]], np.float32)
@@ -163,22 +176,22 @@ CAP_CY = int(H * 0.60)
 
 # ---------------------------------------------------------------- credentials card (when clip 2 starts)
 def cred():
-    f1, f2, f3 = F("Inter-Bold.otf", 54), F("Inter-SemiBold.otf", 33), F("Inter-Regular.otf", 29)
+    f1, f2, f3 = F("Inter-Bold.otf", 40), F("Inter-SemiBold.otf", 27), F("Inter-Regular.otf", 23)
     t1, t2, t3 = "Naman Gosalia", "Founder, AnginaX", "Cardiovascular prevention"
     wv = int(max(dd.textlength(t1, font=f1), dd.textlength(t2, font=f2), dd.textlength(t3, font=f3))) + 64
-    pad = 24; hh = 196
+    pad = 24; hh = 150
     img = Image.new("RGBA", (wv + 2 * pad, hh + 2 * pad), (0, 0, 0, 0))
     sh = Image.new("L", img.size, 0); ImageDraw.Draw(sh).rounded_rectangle((pad, pad + 8, pad + wv, pad + hh + 8), 20, fill=140)
     img.putalpha(sh.filter(ImageFilter.GaussianBlur(14))); d = ImageDraw.Draw(img)
     d.rounded_rectangle((pad, pad, pad + wv, pad + hh), 20, fill=(10, 16, 28, 215))
     d.rectangle((pad, pad + 16, pad + 6, pad + hh - 16), fill=(52, 196, 240, 255))
     d.text((pad + 30, pad + 18), t1, font=f1, fill=(255, 255, 255, 255))
-    d.text((pad + 30, pad + 90), t2, font=f2, fill=(255, 205, 96, 255))
-    d.text((pad + 30, pad + 140), t3, font=f3, fill=(214, 224, 238, 255))
+    d.text((pad + 30, pad + 68), t2, font=f2, fill=(255, 205, 96, 255))
+    d.text((pad + 30, pad + 106), t3, font=f3, fill=(214, 224, 238, 255))
     return np.asarray(img).astype(np.float32) / 255
 CRED = cred()
 CRED_T = (SPAN[1][0] + 0.3, SPAN[1][0] + 5.5)
-CRED_XY = (W - CRED.shape[1] - 6, 760)              # right side, beside his shoulder
+CRED_XY = (W - CRED.shape[1] - 6, 40)               # top right, above his head
 
 def make_cta(text):
     d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); f = F("Inter-SemiBold.otf", 32); track = 4
