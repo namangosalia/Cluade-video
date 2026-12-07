@@ -184,12 +184,12 @@ def draw_events(fr, tn):
         if e["t_in"] <= tn < e["t_fly"] + FLY * 0.6:
             dim = max(dim, ease((tn - e["t_in"]) / 0.15) * (1 - ease((tn - e["t_fly"]) / (FLY * 0.6))))
     if dim > 0: fr *= (1 - 0.55 * dim)
-    for e in EV:                                           # parked circles
+    for ei, e in enumerate(EV):                            # parked circles
         tp = e["t_fly"] + FLY
         if tn >= tp:
             pulse = 0.0
             if PKG[0] <= tn < PKG[1]:                     # "the entire combination ... the whole package": a ripple
-                ph = (tn - PKG[0]) * 2.2 - EV.index(e) * 0.12
+                ph = (tn - PKG[0]) * 2.2 - ei * 0.12
                 pulse = max(0.0, np.sin(np.clip(ph, 0, 1) * np.pi))
             land = max(0.0, 1 - (tn - tp) / 0.35)
             L = e["thumb"]; sc = 1.0 + 0.10 * pulse + 0.12 * land * np.sin(min(1, (tn - tp) / 0.35) * np.pi)
@@ -198,7 +198,6 @@ def draw_events(fr, tn):
             put(fr, L, cx - L.shape[1] / 2, cy - (CIRC / 2 + 10) * sc, 1.0)
             if land > 0:                                   # landing ring
                 rr = int(CIRC / 2 + 8 + 34 * (1 - land))
-                ring = np.zeros_like(fr[0:1, 0:1]);
                 cv2.circle(fr, (int(cx), int(cy)), rr, tuple(float(v) * land for v in e["col"]) , 3, cv2.LINE_AA)
     for e in EV:                                           # big image + flight
         if not (e["t_in"] <= tn < e["t_fly"] + FLY): continue
