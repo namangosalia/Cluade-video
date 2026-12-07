@@ -110,10 +110,20 @@ EVENTS = [(52, "Lp(a)", 1, None, RED), (75, "LDL", 2, None, RED), (78, "ApoB", 2
           (121, "Stress", 10, None, RED), (128, "Activity", 11, None, BLUE), (133, "Inflammation", 12, None, RED),
           (144, "Systemic inflammation", 13, None, RED)]
 BIG_MAXW, BIG_MAXH, BIG_C = 1360, 680, (800, 470)
-CIRC, PITCH = 100, 118
-def slot(i):                                              # right-hand rail: 2 columns x 7 rows
-    r, c = i // 2, i % 2
-    return (1920 - 60 - CIRC // 2 - (1 - c) * 128, 175 + CIRC // 2 + r * PITCH)     # below the podcast logo, above the captions
+CIRC, PITCH = 92, 118
+NRING = 13
+RING_SIDE, RING_R = (1590.0, 480.0), 222.0                  # the ring sits on the right, beside the speaker
+RING_MID = (900.0, 470.0)                                   # ... and moves to the centre for "the whole package"
+def ring_state(tn):
+    """ring centre, radius scale, rotation (rad) at time tn"""
+    if "PKG" not in globals(): return RING_SIDE, 1.0, 0.0
+    a = ease((tn - PKG[0]) / 0.7) * (1 - ease((tn - PKG_END) / 0.7))
+    cx = RING_SIDE[0] + (RING_MID[0] - RING_SIDE[0]) * a; cy = RING_SIDE[1] + (RING_MID[1] - RING_SIDE[1]) * a
+    return (cx, cy), 1.0 + 0.45 * a, 0.035 * tn                  # a very slow rotation all along
+def slot(i, tn=0.0):                                        # i-th place around the ring (clockwise from the top)
+    (cx, cy), k, rot = ring_state(tn)
+    ang = -np.pi / 2 + 2 * np.pi * i / NRING + rot
+    return (cx + RING_R * k * np.cos(ang), cy + RING_R * k * np.sin(ang)), k
 EV = []
 for i, (wi, lab, n, crop, col) in enumerate(EVENTS):
     img = IM[n] if crop is None else IM[n][crop[1]:crop[3], crop[0]:crop[2]]
@@ -121,7 +131,7 @@ for i, (wi, lab, n, crop, col) in enumerate(EVENTS):
     t_in = TW(wi) - 0.08
     nxt = TW(EVENTS[i + 1][0]) - 0.08 if i + 1 < len(EVENTS) else t_in + 2.6
     hold_end = min(t_in + 2.4, max(t_in + 0.75, nxt - 0.30))
-    EV.append(dict(img=img.astype(np.float32), lab=lab, col=col, bw=iw * sc, bh=ih * sc, t_in=t_in, t_fly=hold_end, slot=slot(i)))
+    EV.append(dict(img=img.astype(np.float32), lab=lab, col=col, bw=iw * sc, bh=ih * sc, t_in=t_in, t_fly=hold_end, idx=i))
 FLY = 0.42
 
 def rounded_mask(w_, h_, r):
@@ -142,11 +152,9 @@ def tag_layer(text, col):
 def circle_thumb(e):
     d = CIRC; th = cover(e["img"], d, d)
     m = rounded_mask(d, d, d / 2)
-    img = np.zeros((d + 40, d + 20, 4), np.float32)
-    ring = Image.new("RGBA", (d + 20, d + 40), (0, 0, 0, 0)); dr = ImageDraw.Draw(ring)
+    img = np.zeros((d + 20, d + 20, 4), np.float32)
+    ring = Image.new("RGBA", (d + 20, d + 20), (0, 0, 0, 0)); dr = ImageDraw.Draw(ring)
     dr.ellipse((4, 4, d + 15, d + 15), outline=e["col"] + (255,), width=4)
-    lab = e["lab"] if len(e["lab"]) <= 13 else e["lab"].split()[-1].capitalize()
-    dr.text(((d + 20) / 2, d + 22), lab, font=F_SMALL, fill=(240, 244, 250, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0, 200))
     ring = np.asarray(ring).astype(np.float32) / 255
     img[10:10 + d, 10:10 + d, :3] = th / 255; img[10:10 + d, 10:10 + d, 3:4] = m
     a = ring[..., 3:4]; out = img.copy()
@@ -183,7 +191,25 @@ def draw_events(fr, tn):
     for e in EV:                                           # background dims while a big image is up
         if e["t_in"] <= tn < e["t_fly"] + FLY * 0.6:
             dim = max(dim, ease((tn - e["t_in"]) / 0.15) * (1 - ease((tn - e["t_fly"]) / (FLY * 0.6))))
+    ra = ease((tn - PKG[0]) / 0.7) * (1 - ease((tn - PKG_END) / 0.7))   # dim while the ring is in the centre
+    dim = max(dim, 0.8 * ra)
     if dim > 0: fr *= (1 - 0.55 * dim)
+    # the ring line: drawn as far as the circles have arrived, closing into a full circle with the last one
+    parked = [e for e in EV if tn >= e["t_fly"] + FLY]
+    if parked:
+        (rcx, rcy), rk, rot = ring_state(tn)
+        last = parked[-1]["idx"]; done = len(parked) == NRING
+        a0 = -90 + np.degrees(rot); a1 = a0 + (360 if done else 360 * last / NRING)
+        if done:
+            close = ease((tn - (EV[-1]["t_fly"] + FLY)) / 0.6); a1 = a0 + 360 * (12 / 13 + close / 13)
+        lay = np.zeros_like(fr)
+        cv2.ellipse(lay, (int(rcx), int(rcy)), (int(RING_R * rk), int(RING_R * rk)), 0, a0, a1, (255, 255, 255), 3, cv2.LINE_AA)
+        fr += lay * 0.55
+        if done and tn < EV[-1]["t_fly"] + FLY + 0.9:              # a glow pulse when the circle closes
+            g = np.sin(min(1, (tn - (EV[-1]["t_fly"] + FLY)) / 0.9) * np.pi)
+            glow = np.zeros_like(fr)
+            cv2.circle(glow, (int(rcx), int(rcy)), int(RING_R * rk), (120, 200, 255), 14, cv2.LINE_AA)
+            fr += cv2.GaussianBlur(glow, (0, 0), 14) * 0.8 * g
     for ei, e in enumerate(EV):                            # parked circles
         tp = e["t_fly"] + FLY
         if tn >= tp:
@@ -192,10 +218,10 @@ def draw_events(fr, tn):
                 ph = (tn - PKG[0]) * 2.2 - ei * 0.12
                 pulse = max(0.0, np.sin(np.clip(ph, 0, 1) * np.pi))
             land = max(0.0, 1 - (tn - tp) / 0.35)
-            L = e["thumb"]; sc = 1.0 + 0.10 * pulse + 0.12 * land * np.sin(min(1, (tn - tp) / 0.35) * np.pi)
+            (cx, cy), rk = slot(e["idx"], tn)
+            L = e["thumb"]; sc = rk * (1.0 + 0.10 * pulse + 0.12 * land * np.sin(min(1, (tn - tp) / 0.35) * np.pi))
             if abs(sc - 1) > 0.005: L = cv2.resize(L, (int(L.shape[1] * sc), int(L.shape[0] * sc)), interpolation=cv2.INTER_AREA)
-            cx, cy = e["slot"]
-            put(fr, L, cx - L.shape[1] / 2, cy - (CIRC / 2 + 10) * sc, 1.0)
+            put(fr, L, cx - L.shape[1] / 2, cy - L.shape[0] / 2, 1.0)
             if land > 0:                                   # landing ring
                 rr = int(CIRC / 2 + 8 + 34 * (1 - land))
                 cv2.circle(fr, (int(cx), int(cy)), rr, tuple(float(v) * land for v in e["col"]) , 3, cv2.LINE_AA)
@@ -218,7 +244,7 @@ def draw_events(fr, tn):
             put(fr, e["tag"], x, y - 80 - int(10 * (1 - ta)), ta)           # above the image, not over its own text
         else:
             u = ease((tn - e["t_fly"]) / FLY)
-            cx0, cy0 = BIG_C; cx1, cy1 = e["slot"]
+            cx0, cy0 = BIG_C; (cx1, cy1), _ = slot(e["idx"], tn)
             cx = cx0 + (cx1 - cx0) * u; cy = cy0 + (cy1 - cy0) * u - 120 * np.sin(u * np.pi)   # a small arc
             asp0 = e["bw"] / e["bh"]; asp = asp0 + (1 - asp0) * u
             hh = e["bh"] + (CIRC - e["bh"]) * u; ww = hh * asp
@@ -228,6 +254,7 @@ def draw_events(fr, tn):
             shadow(fr, cx - ww / 2, cy - hh / 2, ww, hh, r, 1 - u)
             put_rgb(fr, rgb, m, cx - ww / 2, cy - hh / 2, 1.0)
 PKG = (TW(146) - 0.1, TW(154))
+PKG_END = 1e9                                               # the circle stays in the centre to the end
 
 # ---------------------------------------------------------------- captions (bottom band; covers the podcast's own subtitles)
 SENT = [(0, 12, "About {25%} of heart attacks are under 40–50 years of age,"), (13, 19, "which is a very big number."),
