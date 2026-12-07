@@ -29,11 +29,10 @@ words = json.load(open(os.path.join(HERE, "words.json")))
 wav = os.path.join(TMP, "a.wav")
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", comb, "-ac", "1", "-ar", "16000", wav], check=True)
 w = wave.open(wav); a16 = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
-NC = 2
+NC = 1
 
 # ---------------------------------------------------------------- edit
-CLIPS = [(23.38, 29.45),                              # precap
-         (0.0, 29.45)]                                # the full answer
+CLIPS = [(0.0, 29.45)]                                # starts as the clip starts (no precap)
 CUTS = [(11.66, 20.00),                               # removed on request (diabetic / insulin resistance line), transcription-checked
         (7.50, 7.94),                                 # "and their, you know, cholesterol"
         (24.57, 25.64)]                               # repeated "That's not the case."
@@ -58,8 +57,8 @@ for ci, (c0, c1) in enumerate(CLIPS):
         if s > t0 + 0.04: timeline.append((t, t + s - t0, t0, ci)); t += s - t0
         t0 = max(t0, e)
 BODY = t
-END_XF, CTA_HOLD = 0.4, 1.8
-TOTAL = BODY + END_XF + CTA_HOLD
+END_XF, STATE_HOLD, CTA_HOLD = 0.5, 4.4, 2.0          # blur in, closing WHF statement, then the CTA for 2 s
+TOTAL = BODY + STATE_HOLD + CTA_HOLD
 SPAN = {ci: ([x for x in timeline if x[3] == ci][0][0], [x for x in timeline if x[3] == ci][-1][1]) for ci in range(NC)}
 def srcs_at(tn):
     """all (source time, clip) active at tn (two during an overlap)"""
@@ -140,12 +139,11 @@ def bw(fr, fi):
     return g + cv2.resize(np.random.default_rng(fi).normal(0, 7, (H // 2, W // 2)).astype(np.float32), (W, H))[..., None]
 
 # ---------------------------------------------------------------- captions: short bold lowercase phrases at chin level
-CHUNKS = [(0, 74, 78, "that's not the case anymore."), (0, 83, 86, "even women are becoming"), (0, 87, 92, "a part of it, the suffering."),
-          (1, 0, 1, "after menopause,"), (1, 2, 6, "women's LDL really shoots up"), (1, 7, 12, "and then it becomes really dangerous"),
-          (1, 13, 15, "for them,"), (1, 16, 19, "and their cholesterol"), (1, 20, 26, "has to be brought down."),
-          (1, 27, 32, "so it's not only a men's thing."), (1, 60, 63, "as you said earlier,"), (1, 64, 67, "uncle holding his chest,"),
-          (1, 68, 73, "that's the picture you see."), (1, 74, 78, "that's not the case anymore."), (1, 83, 86, "even women are becoming"),
-          (1, 87, 92, "a part of it, the suffering.")]
+CHUNKS = [(0, 0, 1, "after menopause,"), (0, 2, 6, "women's LDL really shoots up"), (0, 7, 12, "and then it becomes really dangerous"),
+          (0, 13, 15, "for them,"), (0, 16, 19, "and their cholesterol"), (0, 20, 26, "has to be brought down."),
+          (0, 27, 32, "so it's not only a men's thing."), (0, 60, 63, "as you said earlier,"), (0, 64, 67, "uncle holding his chest,"),
+          (0, 68, 73, "that's the picture you see."), (0, 74, 78, "that's not the case anymore."), (0, 83, 86, "even women are becoming"),
+          (0, 87, 92, "a part of it, the suffering.")]
 F_CAP = ImageFont.truetype(POP, 82)
 dd = ImageDraw.Draw(Image.new("L", (1, 1)))
 def cap_layer(text):
@@ -190,7 +188,7 @@ def cred():
     d.text((pad + 30, pad + 106), t3, font=f3, fill=(214, 224, 238, 255))
     return np.asarray(img).astype(np.float32) / 255
 CRED = cred()
-CRED_T = (SPAN[1][0] + 0.3, SPAN[1][0] + 5.5)
+CRED_T = (SPAN[0][0] + 0.3, SPAN[0][0] + 5.5)
 CRED_XY = (W - CRED.shape[1] - 6, 40)               # top right, above his head
 
 def make_cta(text):
@@ -205,7 +203,7 @@ def make_cta(text):
     for ch, wd in zip(text, widths):
         dr.text((x, y), ch, font=f, fill=(34, 36, 40, 255)); x += wd + track
     return np.asarray(img).astype(np.float32) / 255
-CTA = make_cta("FIND OUT ABOUT YOUR HEARTPASS")
+CTA = make_cta("FIND OUT WHERE YOUR HEART STANDS")
 
 # ---------------------------------------------------------------- educational callouts (below the captions)
 POPB = ImageFont.truetype(POP, 76); POPM = ImageFont.truetype(POP, 46); TAGF = F("Inter-SemiBold.otf", 26)
@@ -236,19 +234,20 @@ def chip(label, col, w_=300, h_=120, fill_a=225, icon=None):
         d.line((cx - 16, cy, cx - 5, cy + 12, cx + 14, cy - 14), fill=col + (255,), width=7)
     return np.asarray(img).astype(np.float32) / 255
 RED_, AMB_, GRN_ = (236, 78, 74), (242, 184, 60), (88, 206, 120)
+ROSE = (255, 150, 176)
 T = lambda i, c: out_of(words[i][0], c)
 TE = lambda i, c: out_of(words[i][1], c)
 EDU = []     # (t_in, t_out, [(t_appear, layer, x, y)])
 def add(t_in, t_out, items): EDU.append((t_in, t_out, items))
 Y0 = 1330
-b = text_block("AFTER MENOPAUSE", "LDL SHOOTS UP", (236, 78, 74)); add(T(0, 1), TE(15, 1), [(T(5, 1) - 0.2, b, (W - b.shape[1]) // 2, Y0)])
-b = text_block("CHOLESTEROL HAS TO BE", "BROUGHT DOWN", CYAN); add(T(16, 1), TE(26, 1) + 0.2, [(T(25, 1) - 0.2, b, (W - b.shape[1]) // 2, Y0)])
-b = text_block("NOT ONLY MEN.", "WOMEN TOO.", BLUE_); add(T(83, 1) - 0.1, SPAN[1][1] + 0.3, [(T(84, 1), b, (W - b.shape[1]) // 2, Y0)])
+b = text_block("AFTER MENOPAUSE", "LDL SHOOTS UP", (236, 78, 74)); add(T(0, 0), TE(15, 0), [(T(5, 0) - 0.2, b, (W - b.shape[1]) // 2, Y0)])
+b = text_block("CHOLESTEROL HAS TO BE", "BROUGHT DOWN", CYAN); add(T(16, 0), TE(26, 0) + 0.2, [(T(25, 0) - 0.2, b, (W - b.shape[1]) // 2, Y0)])
+b = text_block("NOT ONLY MEN.", "WOMEN TOO.", ROSE); add(T(83, 0) - 0.1, SPAN[0][1] + 0.3, [(T(84, 0), b, (W - b.shape[1]) // 2, Y0)])
 
 # FACT card while he speaks ("So it's not only a men's thing ... That's not the case anymore.")
 def fact_card():
-    wv, pad = 940, 26
-    f_tag = F("Inter-Bold.otf", 26); f_h = ImageFont.truetype(POP, 44); f_b = F("Inter-Medium.otf", 33); f_s = F("Inter-Regular.otf", 24)
+    wv, pad = 980, 26
+    f_tag = F("Inter-Bold.otf", 30); f_h = ImageFont.truetype(POP, 60); f_b = F("Inter-Medium.otf", 44); f_s = F("Inter-Regular.otf", 28)
     def wrap(t, f, mw):
         out, cur = [], ""
         for w_ in t.split():
@@ -257,30 +256,50 @@ def fact_card():
         return out + [cur]
     hl = wrap("Heart attacks are not just a man's disease.", f_h, wv - 70)
     bl = wrap("Women are 50% more likely than men to receive an incorrect initial heart attack diagnosis.", f_b, wv - 70)
-    hh = 30 + 40 + 58 * len(hl) + 14 + 46 * len(bl) + 18 + 34 + 22
+    hh = 34 + 48 + 76 * len(hl) + 20 + 60 * len(bl) + 24 + 40 + 30
     img = Image.new("RGBA", (wv + 2 * pad, hh + 2 * pad), (0, 0, 0, 0))
     sh = Image.new("L", img.size, 0); ImageDraw.Draw(sh).rounded_rectangle((pad, pad + 10, pad + wv, pad + hh + 10), 26, fill=160)
     img.putalpha(sh.filter(ImageFilter.GaussianBlur(16))); d = ImageDraw.Draw(img)
     d.rounded_rectangle((pad, pad, pad + wv, pad + hh), 26, fill=(10, 16, 30, 232), outline=CYAN + (160,), width=2)
     x0, y = pad + 36, pad + 28
-    d.rounded_rectangle((x0, y, x0 + 92, y + 38), 19, fill=CYAN + (255,))
-    d.text((x0 + 46, y + 19), "FACT", font=f_tag, fill=(10, 18, 30, 255), anchor="mm")
-    y += 58
-    for ln in hl: d.text((x0, y), ln, font=f_h, fill=(255, 255, 255, 255)); y += 58
-    y += 14
+    d.rounded_rectangle((x0, y, x0 + 108, y + 44), 22, fill=CYAN + (255,))
+    d.text((x0 + 54, y + 22), "FACT", font=f_tag, fill=(10, 18, 30, 255), anchor="mm")
+    y += 70
+    for ln in hl: d.text((x0, y), ln, font=f_h, fill=(255, 255, 255, 255)); y += 76
+    y += 20
     for ln in bl:
         if "50%" in ln:                                           # the number in cyan
             pre, post = ln.split("50%", 1); x = x0
             d.text((x, y), pre, font=f_b, fill=(226, 232, 242, 255)); x += dd.textlength(pre, font=f_b)
-            d.text((x, y), "50%", font=F("Inter-Bold.otf", 33), fill=CYAN + (255,)); x += dd.textlength("50%", font=F("Inter-Bold.otf", 33))
+            d.text((x, y), "50%", font=F("Inter-Bold.otf", 44), fill=CYAN + (255,)); x += dd.textlength("50%", font=F("Inter-Bold.otf", 44))
             d.text((x, y), post, font=f_b, fill=(226, 232, 242, 255))
         else: d.text((x0, y), ln, font=f_b, fill=(226, 232, 242, 255))
-        y += 46
-    y += 18
+        y += 60
+    y += 24
     d.text((x0, y), "Source: World Heart Federation (WHF)", font=f_s, fill=(168, 182, 204, 255))
     return np.asarray(img).astype(np.float32) / 255
 FACT = fact_card()
-add(T(27, 1) - 0.1, TE(78, 1) + 0.6, [(T(27, 1), FACT, (W - FACT.shape[1]) // 2, 1260)])
+FT0, FT1 = T(27, 0) - 0.1, TE(78, 0) + 0.8                 # the fact, big and centred, video playing (dimmed) behind
+def closing_card():
+    f_h = ImageFont.truetype(POP, 58); f_s = F("Inter-Regular.otf", 30); f_t = F("Inter-Bold.otf", 30)
+    lines, cur = [], ""
+    for w_ in "After menopause, women face an increased risk of heart disease and heart attacks.".split():
+        if cur and dd.textlength(cur + " " + w_, font=f_h) > 900: lines.append(cur); cur = w_
+        else: cur = (cur + " " + w_).strip()
+    lines.append(cur)
+    hh = 80 + 78 * len(lines) + 90
+    img = Image.new("RGBA", (W, hh), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.rounded_rectangle((W / 2 - 34, 0, W / 2 + 34, 44), 22, fill=ROSE + (255,))
+    tw_p = sum(dd.textlength(c, font=f_t) + 6 for c in "FOR WOMEN") - 6
+    x = W / 2 - tw_p / 2
+    d.rounded_rectangle((W / 2 - tw_p / 2 - 30, 0, W / 2 + tw_p / 2 + 30, 48), 24, fill=ROSE + (255,))
+    for c in "FOR WOMEN": d.text((x, 8), c, font=f_t, fill=(40, 14, 24, 255)); x += dd.textlength(c, font=f_t) + 6
+    y = 80
+    for ln in lines:
+        d.text((W / 2 + 2, y + 3), ln, font=f_h, fill=(0, 0, 0, 150), anchor="ma"); d.text((W / 2, y), ln, font=f_h, fill=(255, 255, 255, 255), anchor="ma"); y += 78
+    d.text((W / 2, y + 30), "Source: World Heart Federation (WHF)", font=f_s, fill=(214, 220, 232, 255), anchor="ma")
+    return np.asarray(img).astype(np.float32) / 255
+CLOSE = closing_card()
 def draw_edu(fr, tn):
     for t_in, t_out, items in EDU:
         if not (t_in <= tn < t_out + 0.3): continue
@@ -299,8 +318,18 @@ for i, (o0, o1, s, ci) in enumerate(timeline):
     fo = 0.25 if last_of else 0.015
     fl.append(f"[0:a]atrim={s:.3f}:{s + o1 - o0:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={0.08 if first_of else 0.015},"
               f"afade=t=out:st={max(0, o1 - o0 - fo):.3f}:d={fo},adelay={int(round(o0 * 1000))}:all=1[a{i}];")
-mix = "".join(fl) + "".join(f"[a{i}]" for i in range(len(timeline))) + f"amix=inputs={len(timeline)}:normalize=0,apad=whole_dur={TOTAL:.3f}[a]"
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", comb, "-filter_complex", mix, "-map", "[a]", "-ar", "48000", "-t", f"{TOTAL:.3f}", cutwav], check=True)
+hb = os.path.join(TMP, "heartbeat.wav")
+_sr = 48000; _n = int((STATE_HOLD + CTA_HOLD) * _sr); _t = np.arange(_n) / _sr; _y = np.zeros(_n, np.float32)
+for b0 in np.arange(0.35, STATE_HOLD + 0.5, 1.0):
+    for off, amp in ((0.0, 1.0), (0.24, 0.7)):
+        tt = _t - (b0 + off); m_ = (tt >= 0) & (tt < 0.16)
+        _y += (np.sin(2 * np.pi * 52 * tt) * np.exp(-tt / 0.045) * m_ * amp * 0.35).astype(np.float32)
+_y *= np.clip(1 - (_t - (STATE_HOLD - 0.2)) / 1.2, 0, 1)
+with wave.open(hb, "wb") as wf:
+    wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(_sr); wf.writeframes((np.clip(_y, -1, 1) * 32767).astype("<i2").tobytes())
+fl.append(f"[1:a]adelay={int(round(BODY * 1000))}:all=1[hb];")
+mix = "".join(fl) + "".join(f"[a{i}]" for i in range(len(timeline))) + f"[hb]amix=inputs={len(timeline) + 1}:normalize=0,apad=whole_dur={TOTAL:.3f}[a]"
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", comb, "-i", hb, "-filter_complex", mix, "-map", "[a]", "-ar", "48000", "-t", f"{TOTAL:.3f}", cutwav], check=True)
 VOICE = ("highpass=f=80,afftdn=nr=8:nf=-45,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=2.5,highshelf=f=9000:g=1.5,"
          "deesser=i=0.3,acompressor=threshold=0.1:ratio=2.5:attack=8:release=150:makeup=1.5")
 _m = subprocess.run(["ffmpeg", "-hide_banner", "-i", cutwav, "-af", VOICE + ",loudnorm=I=-14:TP=-1:LRA=7:print_format=json", "-f", "null", "-"],
@@ -320,6 +349,7 @@ def put(fr, L, x, y, a):
     L = L[:hh, :ww]; sub = fr[y:y + hh, x:x + ww]; al = L[..., 3:4] * a
     sub[:] = sub * (1 - al) + L[..., :3] * 255 * al
 last = None
+BLUR = None
 for fi in range(int(round(TOTAL * FPS))):
     tn = fi / FPS
     if tn < BODY:
@@ -329,26 +359,35 @@ for fi in range(int(round(TOTAL * FPS))):
             if wgt <= 0.001: continue
             z = 1.0 + 0.05 * ease((tn - SPAN[ci][0]) / max(1.0, SPAN[ci][1] - SPAN[ci][0]))   # slow push-in per clip
             v = closeup(min(int(round(st * FPS)), N - 1), z)
-            if ci == 0: v = bw(v, fi)
             acc += v * wgt; wsum += wgt
         fr = acc / max(wsum, 1e-6)
         if tn < 0.5: fr = fr * ease(tn / 0.5)
         last = fr.copy()
-        for s, e, L in caps:
+        fa = ease((tn - FT0) / 0.5) * (1 - ease((tn - (FT1 - 0.5)) / 0.5))
+        # women's part ("Even women are becoming a part of it, the suffering"): a soft, warm rose tone
+        wr = ease((tn - (T(83, 0) - 0.3)) / 0.8)
+        if wr > 0:
+            fr = fr * (1 - 0.22 * wr) + (fr * np.array([1.10, 0.92, 0.95], np.float32)) * 0.22 * wr
+        if fa > 0:
+            fr = fr * (1 - 0.55 * fa)
+            put(fr, FACT, (W - FACT.shape[1]) // 2, (H - FACT.shape[0]) // 2 + 60 + int(30 * (1 - fa)), fa)
+        for s, e, L in (caps if fa < 0.05 else []):
             if s - 0.02 <= tn < e:
                 p = ease((tn - s) / 0.18); q = 1 - ease((tn - (e - 0.15)) / 0.15)
                 sc = 0.94 + 0.06 * p
                 Ls = cv2.resize(L, (int(L.shape[1] * sc), int(L.shape[0] * sc)), interpolation=cv2.INTER_AREA) if sc < 0.999 else L
                 put(fr, Ls, (W - Ls.shape[1]) // 2, CAP_CY - Ls.shape[0] // 2, p * q); break
-        draw_edu(fr, tn)
+        if fa < 0.05: draw_edu(fr, tn)
         if CRED_T[0] <= tn < CRED_T[1]:
             a = ease((tn - CRED_T[0]) / 0.5) * (1 - ease((tn - (CRED_T[1] - 0.5)) / 0.5))
             put(fr, CRED, CRED_XY[0] + int(40 * (1 - a)), CRED_XY[1], a)
     else:
         u = tn - BODY
-        blur = cv2.GaussianBlur(last, (0, 0), 26) * 0.55
-        mb = ease(u / END_XF); fr = last * (1 - mb) + blur * mb
-        ca = ease((u - 0.1) / 0.3)
+        if BLUR is None: BLUR = cv2.GaussianBlur(last, (0, 0), 26) * 0.5
+        mb = ease(u / END_XF); fr = last * (1 - mb) + BLUR * mb
+        sa = ease((u - 0.3) / 0.6) * (1 - ease((u - (STATE_HOLD - 0.4)) / 0.4))     # closing WHF line
+        if sa > 0: put(fr, CLOSE, 0, (H - CLOSE.shape[0]) // 2 + int(24 * (1 - sa)), sa)
+        ca = ease((u - STATE_HOLD) / 0.35)                                            # then the CTA, 2 s
         if ca > 0: put(fr, CTA, (W - CTA.shape[1]) // 2, (H - CTA.shape[0]) // 2, ca)
     enc.stdin.write(np.clip(fr, 0, 255).astype(np.uint8).tobytes())
 enc.stdin.close(); enc.wait()
