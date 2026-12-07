@@ -109,11 +109,11 @@ EVENTS = [(52, "Lp(a)", 1, None, RED), (75, "LDL", 2, None, RED), (78, "ApoB", 2
           (101, "Alcohol", 5, None, RED), (105, "Fructose", 7, None, RED), (114, "Refined carbs", 9, None, RED),
           (121, "Stress", 10, None, RED), (128, "Activity", 11, None, BLUE), (133, "Inflammation", 12, None, RED),
           (144, "Systemic inflammation", 13, None, RED)]
-BIG_MAXW, BIG_MAXH, BIG_C = 1380, 760, (800, 450)
-CIRC, PITCH = 118, 140
+BIG_MAXW, BIG_MAXH, BIG_C = 1360, 680, (800, 470)
+CIRC, PITCH = 100, 118
 def slot(i):                                              # right-hand rail: 2 columns x 7 rows
     r, c = i // 2, i % 2
-    return (1920 - 70 - CIRC // 2 - (1 - c) * 150, 80 + CIRC // 2 + r * PITCH)
+    return (1920 - 60 - CIRC // 2 - (1 - c) * 128, 175 + CIRC // 2 + r * PITCH)     # below the podcast logo, above the captions
 EV = []
 for i, (wi, lab, n, crop, col) in enumerate(EVENTS):
     img = IM[n] if crop is None else IM[n][crop[1]:crop[3], crop[0]:crop[2]]
@@ -215,7 +215,7 @@ def draw_events(fr, tn):
             rgb = rgb * (1 - fl) + 255 * fl
             put_rgb(fr, rgb, m, x, y, a)
             ta = ease((tn - e["t_in"] - 0.12) / 0.2)
-            put(fr, e["tag"], x + 26, y + 24 - int(10 * (1 - ta)), ta)
+            put(fr, e["tag"], x, y - 80 - int(10 * (1 - ta)), ta)           # above the image, not over its own text
         else:
             u = ease((tn - e["t_fly"]) / FLY)
             cx0, cy0 = BIG_C; cx1, cy1 = e["slot"]
@@ -245,7 +245,7 @@ SENT = [(0, 12, "About {25%} of heart attacks are under 40–50 years of age,"),
         (163, 169, "Blockages ko [identify] karne ka tarika kya hai?")]
 F_CAP = F("Inter-SemiBold.otf", 44)
 dd = ImageDraw.Draw(Image.new("L", (1, 1)))
-BAND_Y, BAND_H = 930, 150
+BAND_Y, BAND_H = 860, 220
 def cap_layer(text):
     toks, col = [], WHITE
     for raw in text.split():
@@ -257,7 +257,7 @@ def cap_layer(text):
     lw = sum(dd.textlength(t, font=F_CAP) for t, _ in toks) + sp * (len(toks) - 1)
     img = Image.new("RGBA", (W, BAND_H), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = (W - lw) / 2 - 110   # centred on the stage, clear of the rail
     for t, c in toks:
-        d.text((x, 50), t, font=F_CAP, fill=c + (255,)); x += dd.textlength(t, font=F_CAP) + sp
+        d.text((x, 120), t, font=F_CAP, fill=c + (255,)); x += dd.textlength(t, font=F_CAP) + sp
     return np.asarray(img).astype(np.float32) / 255
 caps = []
 for i, (w0, w1, text) in enumerate(SENT):
@@ -268,7 +268,7 @@ for i, (w0, w1, text) in enumerate(SENT):
     caps.append((s, e, cap_layer(text)))
 caps[-1] = (caps[-1][0], BODY, caps[-1][2])
 _g = np.linspace(0, 1, BAND_H, dtype=np.float32)
-BAND = (0.50 + 0.42 * np.clip(_g * 2.2, 0, 1))[:, None, None]
+BAND = (0.15 + 0.80 * np.clip(_g * 2.6, 0, 1))[:, None, None]
 
 # ---------------------------------------------------------------- end card: black, LEARN MORE
 def make_cta(text):
