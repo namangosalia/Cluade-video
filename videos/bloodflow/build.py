@@ -117,8 +117,9 @@ def view(src_t, z):
         fr = cv2.resize(cv2.GaussianBlur(bg, (0, 0), 2), (W, H), interpolation=cv2.INTER_CUBIC).astype(np.float32) * 0.45
         ph = int(W * SH / SW); fr[(H - ph) // 2 - 120:(H - ph) // 2 - 120 + ph] = cv2.resize(src, (W, ph), interpolation=cv2.INTER_LANCZOS4)
         return fr
-    ch = float(np.clip(FS[k] * 3.0, 420, SH)) / z; cw = ch * 9 / 16
-    x0 = float(np.clip(FX[k] - cw / 2, 0, SW - cw)); y0 = float(np.clip(FY[k] - ch * 0.36, 0, SH - ch))
+    CLEAN = 596                                        # stop above the podcast's burned-in question subtitles
+    ch = float(np.clip(FS[k] * 3.0, 420, CLEAN)) / z; cw = ch * 9 / 16
+    x0 = float(np.clip(FX[k] - cw / 2, 0, SW - cw)); y0 = float(np.clip(FY[k] - ch * 0.36, 0, CLEAN - ch))
     sc = W / cw
     M = np.array([[sc, 0, -x0 * sc], [0, sc, -y0 * sc]], np.float32)
     o = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
@@ -138,8 +139,8 @@ def heart_frame(u, mood):
     beat = 1.0 if mood == "calm" else 0.75                               # beats per second (slows when clotting)
     wave_ = 0.5 + 0.5 * np.sin(2 * np.pi * (beat * u - DIST / 260.0))
     k = ease(u / 3.0) if mood == "clot" else 0.0
-    gain = (0.30 * (1 - 0.6 * k)) * wave_[..., None] * GLOW
-    img = HIMG * (1 + gain)
+    gain = (0.14 * (1 - 0.6 * k)) * wave_[..., None] * GLOW
+    img = HIMG * 0.82 * (1 + gain)                                      # calmer, so the captions read
     if mood == "clot":
         img = img * (1 - 0.35 * k) + img * np.array([1.25, 0.55, 0.55], np.float32) * 0.35 * k
     z = 1.0 + 0.10 * ease(u / 6.0)                                      # slow push-in to the heart
@@ -148,6 +149,7 @@ def heart_frame(u, mood):
     sc = W / cw
     M = np.array([[sc, 0, -x0 * sc], [0, sc, -y0 * sc]], np.float32)
     return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+BAND = (1 - 0.62 * np.exp(-((np.arange(H, dtype=np.float32) - H * 0.60) / 170) ** 2))[:, None, None]
 CUTS_HEART = [(66, 74, "calm"), (157, 169, "clot")]
 HEART = [(out_of(words[a][0]) - 0.1, out_of(words[b][1]) + 0.4, m) for a, b, m in CUTS_HEART]
 
@@ -259,7 +261,8 @@ for fi in range(int(round(TOTAL * FPS))):
         for h0, h1, mood in HEART:
             if h0 - 0.5 <= tn < h1 + 0.5:
                 m = ease((tn - (h0 - 0.5)) / 0.5) * (1 - ease((tn - h1) / 0.5))
-                fr = fr * (1 - m) + heart_frame(tn - (h0 - 0.5), mood) * m
+                hf = heart_frame(tn - (h0 - 0.5), mood) * BAND               # darker band so the captions read
+                fr = fr * (1 - m) + hf * m
         if tn < 0.4: fr = fr * ease(tn / 0.4)
         last = fr.copy()
         for s, e, L in caps:
