@@ -1,12 +1,11 @@
 """AnginaX Meta ad, landscape, original podcast frame (1280x720, no crop / zoom):
-black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> LEARN MORE (3 s).
+black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> LEARN MORE (2 s).
 
 - trailer: the host's "we only see a cardiologist on the stretcher, that line really hit me" (split-screen clip,
   upscaled from 640x360 to the main clip's 1280x720, dark black & white with grain)
 - main (Naman_Video_7_1): pauses shortened to a breath; the word "death" is cut (with its "is happening,"), and the
   overlapping repeat after "...the stage of angina" is cut
-- images SNAP in over the dimmed video while Naman says the thing: angina / chest pain, bypass surgery, angioplasty,
-  acute care (the cath-lab image's doctors). "Reaching the stage of angina" is an animated graph: a red risk line
+- images SNAP in over the dimmed video while Naman says the thing: angina / chest pain, bypass surgery, angioplasty. "Reaching the stage of angina" is an animated graph: a red risk line
   climbs to the angina stage; then a blue "with prevention" line stays under it and "50% saved" pops.
 - captions: small, white, at the bottom (red = disease, blue = good); a dark band hides the podcast's own subtitles
 """
@@ -56,10 +55,10 @@ def plan(a, words, forced, min_pause=0.40):
 
 TR = dict(path=os.path.join(HERE, "trailer", "raw", "part1.mp4"), words=json.load(open(os.path.join(HERE, "trailer", "words.json"))))
 MN = dict(path=os.path.join(HERE, "raw", "part1.mp4"), words=json.load(open(os.path.join(HERE, "words.json"))))
-for S, forced in ((TR, []), (MN, [(27.42, 30.02), (36.18, 36.68)])):
+for S, forced in ((TR, []), (MN, [(20.06, 20.90), (27.42, 30.02), (36.18, 36.68)])):
     S["a"] = load_audio(S["path"]); S["keep"] = plan(S["a"], S["words"], forced)
     S["len"] = sum(e - s for s, e in S["keep"])
-BLACK, CTA_HOLD = 1.0, 3.0
+BLACK, CTA_HOLD = 1.0, 2.0
 T_MAIN = TR["len"] + BLACK
 BODY_END = T_MAIN + MN["len"]
 TOTAL = BODY_END + CTA_HOLD
@@ -135,7 +134,6 @@ EVENTS = [  # (t_in, t_out, label, image, crop, colour)
     (TWm(29) - 0.1, TEm(40) + 0.35, "Angina  ·  chest pain", 1, None, RED),
     (TWm(128) - 0.1, TWm(133) - 0.12, "Bypass surgery", 3, None, RED),
     (TWm(133) - 0.1, TEm(136) + 0.45, "Angioplasty", 4, None, RED),
-    (TWm(149) - 0.1, TEm(155) + 0.45, "Acute care", 4, (0, 0, 1000, 941), RED),
 ]
 EV = []
 for t_in, t_out, lab, n, crop, col in EVENTS:
