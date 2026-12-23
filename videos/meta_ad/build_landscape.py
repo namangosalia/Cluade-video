@@ -238,7 +238,7 @@ def draw_graph(fr, tn):
         x, y = int(x), int(y); hh, ww = L.shape[:2]; aa = L[..., 3:4] * al
         full[y:y + hh, x:x + ww, :3] = full[y:y + hh, x:x + ww, :3] * (1 - aa) + L[..., :3] * aa
         full[y:y + hh, x:x + ww, 3:4] = np.maximum(full[y:y + hh, x:x + ww, 3:4], aa)
-    blit(L_NOPREV, PX0 + (PX1 - PX0) * 0.50, RED_Y[120] - 52, ease((tn - G_IN - 0.9) / 0.3))
+    blit(L_NOPREV, 770 - L_NOPREV.shape[1], 226, ease((tn - G_IN - 0.9) / 0.3))
     blit(L_PREV, PX1 - L_PREV.shape[1], BLUE_Y[-1] + 14, ease((tn - G_BLUE0 - 0.8) / 0.3))
     if tn >= G_BADGE:
         bp = back((tn - G_BADGE) / 0.3); B = cv2.resize(BADGE, (max(2, int(BADGE.shape[1] * (0.6 + 0.4 * bp))), max(2, int(BADGE.shape[0] * (0.6 + 0.4 * bp)))))
@@ -299,7 +299,7 @@ def build_caps(sent, tw, te, end):
 CAPS = build_caps(SENT_T, TWt, TEt, TR["len"]) + build_caps(SENT_M, TWm, TEm, BODY_END)
 _g = np.linspace(0, 1, BAND_H, dtype=np.float32)
 BAND_LIGHT = (0.55 * np.clip(_g * 1.6, 0, 1) ** 1.3)[:, None, None]
-BAND_HEAVY = (0.15 + 0.80 * np.clip(_g * 2.6, 0, 1))[:, None, None]
+BAND_HEAVY = (0.25 + 0.75 * np.clip(_g * 4.0, 0, 1))[:, None, None]
 SUB_END = T_MAIN + out_of(MN, 6.6)                          # the podcast's question subtitles are on screen until ~6.4 s
 
 # ---------------------------------------------------------------- end card
