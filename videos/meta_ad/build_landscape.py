@@ -1,5 +1,5 @@
 """AnginaX Meta ad, landscape, original podcast frame (1280x720, no crop / zoom):
-black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> LEARN MORE (2 s).
+black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> Get Your HeartPass + LEARN MORE (2 s).
 
 - trailer: the host's "we only see a cardiologist on the stretcher, that line really hit me" (split-screen clip,
   upscaled from 640x360 to the main clip's 1280x720, dark black & white with grain)
@@ -312,6 +312,14 @@ def make_cta(text):
         dr.text((x, y), ch, font=f, fill=(20, 22, 26, 255)); x += wd + track
     return np.asarray(img).astype(np.float32) / 255
 CTA = make_cta("LEARN MORE")
+def make_headline():                                        # "Get Your HeartPass" above the button (HeartPass in red)
+    f = F("Inter-Bold.otf", 58); parts = [("Get Your ", WHITE), ("HeartPass", RED)]
+    d0 = ImageDraw.Draw(Image.new("L", (1, 1))); tw_ = int(sum(d0.textlength(t, font=f) for t, _ in parts)) + 8
+    img = Image.new("RGBA", (tw_, 80), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = 4
+    for t, c in parts:
+        d.text((x, 4), t, font=f, fill=c + (255,)); x += d0.textlength(t, font=f)
+    return np.asarray(img).astype(np.float32) / 255
+HEAD = make_headline()
 
 # ---------------------------------------------------------------- audio
 def cut_audio(S):
@@ -375,8 +383,11 @@ for fi in range(int(round(TOTAL * FPS))):
         u = tn - BODY_END
         fr = np.zeros((H, W, 3), np.float32)
         p = back(u / 0.3); sc = 0.9 + 0.1 * p
+        ha = ease(u / 0.3)
+        put(fr, HEAD, (W - HEAD.shape[1]) / 2, H / 2 - 112 + 14 * (1 - ha), ha)
+        p = back((u - 0.25) / 0.3); sc = 0.9 + 0.1 * p
         L = cv2.resize(CTA, (int(CTA.shape[1] * sc), int(CTA.shape[0] * sc)), interpolation=cv2.INTER_AREA)
-        put(fr, L, (W - L.shape[1]) / 2, (H - L.shape[0]) / 2, min(1.0, u / 0.12))
+        put(fr, L, (W - L.shape[1]) / 2, H / 2 + 6 - (L.shape[0] - CTA.shape[0]) / 2, min(1.0, max(0.0, u - 0.25) / 0.12))
     if tn < BODY_END:
         for s, e, L in CAPS:
             if s <= tn < e:
