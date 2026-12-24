@@ -1,5 +1,5 @@
 """AnginaX Meta ad, landscape, original podcast frame (1280x720, no crop / zoom):
-black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> Get Your HeartPass + LEARN MORE (2 s).
+black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> the HeartPass icon (a dot circling it) + 'Get Your HeartPass(TM)' (2 s).
 
 - trailer: the host's "we only see a cardiologist on the stretcher, that line really hit me" (split-screen clip,
   upscaled from 640x360 to the main clip's 1280x720, dark black & white with grain)
@@ -301,25 +301,54 @@ BAND_HEAVY = (0.25 + 0.75 * np.clip(_g * 4.0, 0, 1))[:, None, None]
 SUB_END = T_MAIN + out_of(MN, 6.6)                          # the podcast's question subtitles are on screen until ~6.4 s
 
 # ---------------------------------------------------------------- end card
-def make_cta(text):
-    d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); f = F("Inter-SemiBold.otf", 30); track = 4
-    widths = [d.textlength(ch, font=f) for ch in text]; t_w = sum(widths) + track * (len(text) - 1)
-    pw, ph, pad = int(t_w + 110), 80, 24
-    img = Image.new("RGBA", (pw + 2 * pad, ph + 2 * pad), (0, 0, 0, 0)); dr = ImageDraw.Draw(img)
-    dr.rounded_rectangle((pad, pad, pad + pw, pad + ph), ph // 2, fill=(255, 255, 255, 255))
-    x = pad + (pw - t_w) / 2; asc, desc = f.getmetrics(); y = pad + (ph - (asc + desc)) / 2 + 1
-    for ch, wd in zip(text, widths):
-        dr.text((x, y), ch, font=f, fill=(20, 22, 26, 255)); x += wd + track
-    return np.asarray(img).astype(np.float32) / 255
-CTA = make_cta("LEARN MORE")
-def make_headline():                                        # "Get Your HeartPass" above the button (HeartPass in blue)
-    f = F("Inter-Bold.otf", 58); parts = [("Get Your ", WHITE), ("HeartPass", BLUE)]
-    d0 = ImageDraw.Draw(Image.new("L", (1, 1))); tw_ = int(sum(d0.textlength(t, font=f) for t, _ in parts)) + 8
-    img = Image.new("RGBA", (tw_, 80), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = 4
+def make_headline():                                        # "Get Your HeartPass(TM)" under the icon (HeartPass in blue)
+    f = F("Inter-Bold.otf", 54); ftm = F("Inter-SemiBold.otf", 22); parts = [("Get Your ", WHITE), ("HeartPass", BLUE)]
+    d0 = ImageDraw.Draw(Image.new("L", (1, 1))); tw_ = int(sum(d0.textlength(t, font=f) for t, _ in parts) + d0.textlength("TM", font=ftm)) + 12
+    img = Image.new("RGBA", (tw_, 78), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = 4
     for t, c in parts:
         d.text((x, 4), t, font=f, fill=c + (255,)); x += d0.textlength(t, font=f)
+    d.text((x + 3, 10), "TM", font=ftm, fill=BLUE + (255,))
     return np.asarray(img).astype(np.float32) / 255
 HEAD = make_headline()
+ICON_S, ORBIT_R = 112, 104                                  # HeartPass icon: blue rounded square + white heart, a dot circling it
+def make_icon():
+    k = 4; S_ = ICON_S * k
+    yy, xx = np.mgrid[0:S_, 0:S_].astype(np.float32) / S_
+    g = np.clip((xx * 0.55 + yy * 0.45), 0, 1)[..., None]
+    rgb = np.array([78, 140, 226], np.float32) * (1 - g) + np.array([128, 196, 240], np.float32) * g
+    m = Image.new("L", (S_, S_), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, S_ - 1, S_ - 1), int(S_ * 0.24), fill=255)
+    t = np.linspace(0, 2 * np.pi, 400)
+    hx = 16 * np.sin(t) ** 3; hy = -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t))
+    sc = S_ * 0.52 / 34
+    heart = Image.new("L", (S_, S_), 0)
+    ImageDraw.Draw(heart).polygon([(S_ / 2 + x_ * sc, S_ / 2 + 0.02 * S_ + y_ * sc) for x_, y_ in zip(hx, hy)], fill=255)
+    hm = (np.asarray(heart).astype(np.float32) / 255)[..., None]
+    rgb = rgb * (1 - hm) + 255 * hm
+    out = np.concatenate([rgb / 255, np.asarray(m).astype(np.float32)[..., None] / 255], 2)
+    return cv2.resize(out, (ICON_S, ICON_S), interpolation=cv2.INTER_AREA)
+ICON = make_icon()
+def draw_endcard(u):
+    fr = np.zeros((H, W, 3), np.float32)
+    cx, cy = W // 2, H // 2 - 70
+    ia = min(1.0, u / 0.1); p = back(u / 0.32); sc = 0.7 + 0.3 * p
+    ra = ease((u - 0.1) / 0.3)                                # the orbit ring
+    ring = np.zeros_like(fr)
+    cv2.circle(ring, (cx, cy), ORBIT_R, (150, 190, 235), 2, cv2.LINE_AA)
+    fr += ring * 0.55 * ra
+    glow = np.zeros_like(fr)
+    cv2.circle(glow, (cx, cy), int(ICON_S * 0.62 * sc), (80, 150, 240), -1, cv2.LINE_AA)
+    fr += cv2.GaussianBlur(glow, (0, 0), 26) * 0.35 * ia
+    L = cv2.resize(ICON, (max(2, int(ICON_S * sc)), max(2, int(ICON_S * sc))), interpolation=cv2.INTER_AREA)
+    put(fr, L, cx - L.shape[1] / 2, cy - L.shape[0] / 2, ia)
+    ang = np.pi + 2 * np.pi * (u / 1.6)                       # the dot circles the icon (one turn every 1.6 s)
+    dx, dy = int(cx + ORBIT_R * np.cos(ang)), int(cy + ORBIT_R * np.sin(ang))
+    dot = np.zeros_like(fr)
+    cv2.circle(dot, (dx, dy), 14, (30, 160, 255), -1, cv2.LINE_AA)
+    fr += cv2.GaussianBlur(dot, (0, 0), 7) * 1.2 * ra
+    cv2.circle(fr, (dx, dy), 7, tuple(v * ra for v in (60, 175, 255)), -1, cv2.LINE_AA)
+    ha = ease((u - 0.25) / 0.3)
+    put(fr, HEAD, (W - HEAD.shape[1]) / 2, cy + ORBIT_R + 34 + 14 * (1 - ha), ha)
+    return fr
 
 # ---------------------------------------------------------------- audio
 def cut_audio(S):
@@ -379,15 +408,8 @@ for fi in range(int(round(TOTAL * FPS))):
         for e in EV:
             if e["t_in"] <= tn < e["t_out"] + OUTD: draw_image(fr, e, tn)
         if G_IN <= tn < G_OUT + OUTD: draw_graph(fr, tn)
-    else:                                                  # LEARN MORE on black
-        u = tn - BODY_END
-        fr = np.zeros((H, W, 3), np.float32)
-        p = back(u / 0.3); sc = 0.9 + 0.1 * p
-        ha = ease(u / 0.3)
-        put(fr, HEAD, (W - HEAD.shape[1]) / 2, H / 2 - 112 + 14 * (1 - ha), ha)
-        p = back((u - 0.25) / 0.3); sc = 0.9 + 0.1 * p
-        L = cv2.resize(CTA, (int(CTA.shape[1] * sc), int(CTA.shape[0] * sc)), interpolation=cv2.INTER_AREA)
-        put(fr, L, (W - L.shape[1]) / 2, H / 2 + 6 - (L.shape[0] - CTA.shape[0]) / 2, min(1.0, max(0.0, u - 0.25) / 0.12))
+    else:                                                  # end card: HeartPass icon + "Get Your HeartPass(TM)"
+        fr = draw_endcard(tn - BODY_END)
     if tn < BODY_END:
         for s, e, L in CAPS:
             if s <= tn < e:
