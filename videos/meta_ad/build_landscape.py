@@ -1,5 +1,5 @@
 """AnginaX Meta ad, landscape, original podcast frame (1280x720, no crop / zoom):
-black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> the HeartPass icon (a dot circling it) + 'Get Your HeartPass(TM)' (2.5 s).
+black-and-white trailer -> 1 s black -> main clip with small bottom captions and explainer images -> the HeartPass icon (a dot circling it) + 'Get Your HeartPass(TM)' (4 s).
 
 - trailer: the host's "we only see a cardiologist on the stretcher, that line really hit me" (split-screen clip,
   upscaled from 640x360 to the main clip's 1280x720, dark black & white with grain)
@@ -58,7 +58,7 @@ MN = dict(path=os.path.join(HERE, "raw", "part1.mp4"), words=json.load(open(os.p
 for S, forced in ((TR, []), (MN, [(20.06, 20.90), (27.42, 30.02), (36.18, 36.68)])):
     S["a"] = load_audio(S["path"]); S["keep"] = plan(S["a"], S["words"], forced)
     S["len"] = sum(e - s for s, e in S["keep"])
-BLACK, CTA_HOLD = 1.0, 2.5
+BLACK, CTA_HOLD = 1.0, 4.0
 T_MAIN = TR["len"] + BLACK
 BODY_END = T_MAIN + MN["len"]
 TOTAL = BODY_END + CTA_HOLD
@@ -340,7 +340,7 @@ def draw_endcard(u):
     fr += cv2.GaussianBlur(glow, (0, 0), 26) * 0.35 * ia
     L = cv2.resize(ICON, (max(2, int(ICON_S * sc)), max(2, int(ICON_S * sc))), interpolation=cv2.INTER_AREA)
     put(fr, L, cx - L.shape[1] / 2, cy - L.shape[0] / 2, ia)
-    ang = np.pi + 2 * np.pi * (u / 2.5)                       # the dot circles the icon slowly: one full turn over the 2.5 s card
+    ang = np.pi + 2 * np.pi * (u / 2.5)                       # the dot circles the icon slowly: one full turn every 2.5 s
     dx, dy = int(cx + ORBIT_R * np.cos(ang)), int(cy + ORBIT_R * np.sin(ang))
     dot = np.zeros_like(fr)
     cv2.circle(dot, (dx, dy), 14, (30, 160, 255), -1, cv2.LINE_AA)
