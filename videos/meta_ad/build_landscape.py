@@ -312,8 +312,8 @@ def make_cta(text):
         dr.text((x, y), ch, font=f, fill=(20, 22, 26, 255)); x += wd + track
     return np.asarray(img).astype(np.float32) / 255
 CTA = make_cta("LEARN MORE")
-def make_headline():                                        # "Get Your HeartPass" above the button (HeartPass in red)
-    f = F("Inter-Bold.otf", 58); parts = [("Get Your ", WHITE), ("HeartPass", RED)]
+def make_headline():                                        # "Get Your HeartPass" above the button (HeartPass in blue)
+    f = F("Inter-Bold.otf", 58); parts = [("Get Your ", WHITE), ("HeartPass", BLUE)]
     d0 = ImageDraw.Draw(Image.new("L", (1, 1))); tw_ = int(sum(d0.textlength(t, font=f) for t, _ in parts)) + 8
     img = Image.new("RGBA", (tw_, 80), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = 4
     for t, c in parts:
