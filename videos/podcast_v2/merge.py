@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMP = os.path.join(HERE, ".tmp"); os.makedirs(TMP, exist_ok=True); os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
-OUT = os.path.join(HERE, "output", "podcast_v2_16x9.mp4")
+OUT = os.environ.get("OUT", os.path.join(HERE, "output", "podcast_v2_16x9.mp4"))
 CLIPS = sorted(glob.glob(os.path.join(HERE, "raw", "*.mp4")))
 W, H, FPS, SR = 1920, 1080, 24, 48000
 HEAD_KEEP, TAIL_KEEP = 0.25, 0.40                            # breath kept before the first / after the last word
@@ -164,7 +164,7 @@ LN = (f"loudnorm=I=-14:TP=-1:LRA=7:measured_I={j['input_i']}:measured_TP={j['inp
 # ---------------------------------------------------------------- video: pass 2, frame by frame
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                         "-i", voice, "-map", "0:v", "-map", "1:a", "-af", LN, "-ar", "48000", "-c:v", "libx264", "-preset", "slow",
-                        "-crf", "18", "-maxrate", "4.2M", "-bufsize", "9M", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                        *(["-crf", "10"] if os.environ.get("HQ") else ["-crf", "18", "-maxrate", "4.2M", "-bufsize", "9M"]), "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                         "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", OUT], stdin=subprocess.PIPE)
 def process(p, k, fr):
     cr = int(p["crop"][min(k, p["n"] - 1)])
