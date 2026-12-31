@@ -10,7 +10,7 @@ Naman's brief:
   - cut: "young" in "one third of the young population", the repeated "one third of the population", "haina", "woh"
   - pass 2: calmer pace (slower entrances, no hard pops), the gap / 25-45 / "no need to check" told with sketches and the
     artery-calcium picture instead of words,
-    pass 5: real photos (Unsplash) carry the explainer, old-style LEARN MORE end;
+    pass 5: old-style LEARN MORE end; no stock photos of people (only object / place pictures);
     pass 4: fewer words, yellow marker highlights on key words, Learn More button on a 4 s end card,
     pass 3: PREVENTION in blue zooming in, an all-ages men/women chart with 25-45 picked out, illustrated myth /
     no-pain cards / risk gauge instead of word panels, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
@@ -340,7 +340,8 @@ PANELS = []                                # (t0, t1, [elements]); element = (t_
 def P(t0, t1, *els): PANELS.append((t0, t1, list(els)))
 P(11.30, 15.05,                             # the gap: a sketch, not just a word
   (11.45, LBL("THE GAP", (200, 40, 48)), W / 2, 200, "slide"),
-  (13.65, text_img("Heart condition: ^unknown^", F("ExtraBold", 62)), W / 2, 790, "slide"))
+  (11.90, SK_GAP, W / 2, 470, "fadein"),
+  (13.65, text_img("Heart condition: ^unknown^", F("ExtraBold", 62)), W / 2, 770, "slide"))
 P(15.05, 19.60,                             # condition of their heart: the artery / calcium picture
   (15.10, LBL("HEART CONDITION", (32, 84, 150)), W / 2, 190, "slide"),
   (15.10, None, W / 2, 520, "kb"))
@@ -387,7 +388,7 @@ def draw_panel(o, t):
             if kind == "people":
                 for k in range(3):
                     uk = ease((t - t_in - k * 0.30) / 0.55)
-                    put(o, FACES[k], W / 2 + (k - 1) * 225, 450 + (1 - uk) * 30, uk * fade)
+                    put(o, FACES[k], W / 2 + (k - 1) * 160, 455 + (1 - uk) * 30, uk * fade)
                 continue
             a, dy = enter(t, t_in); f2 = fade
             if kind == "slide_until": kind = "slide"
@@ -654,92 +655,10 @@ def full_photo(o, t, name, t0, t1, fx=0.5, fy=0.45, dark=1.0, zoom=0.10):
     al = EDGE * a; o[:PANEL_H + 20] = o[:PANEL_H + 20] * (1 - al) + img * al
 
 def draw_photos(o, t):                         # drawn first, under every label
-    full_photo(o, t, "young_woman", 11.30, 15.05, 0.5, 0.30)                  # unaware
     full_photo(o, t, "laptop_steth", 22.85, 25.25, 0.55, 0.55)                # no check-ups: busy, stethoscope ignored
-    full_photo(o, t, "bp_check", 25.15, 26.70, 0.45, 0.45, 0.55, 0.06)        # PREVENTION over a BP check
-    full_photo(o, t, "office_young", 30.95, 34.60, 0.70, 0.40)                # feels fine, at work: no pain, no symptoms
     full_photo(o, t, "mumbai_gateway", 57.40, 66.60, 0.5, 0.62, 0.80, 0.08)   # young India
-    full_photo(o, t, "women_group", 66.60, 71.40, 0.5, 0.52)                  # their heart health?
-    if 12.55 <= t < 15.05:                     # a "?" heart on her chest
-        u = (t - 12.55) / 0.6; f = 1 - ease((t - 14.6) / 0.45)
-        put(o, QH, W / 2 + 10, 640, ease(u * 1.4) * f, (0.8 + 0.2 * back(u)) * (1 + 0.05 * math.sin((t - 12.5) * 5)))
-    if 67.6 <= t < 71.4:                       # one on each of them
-        f = 1 - ease((t - 70.95) / 0.45)
-        for k, x in enumerate([235, 445, 650, 860]):
-            u = (t - 67.6 - k * 0.25) / 0.55; put(o, QH_S, x, 560, ease(u * 1.4) * f, 0.8 + 0.2 * back(u))
-
-# --- common belief: an old person / a young person
-C_OLD, C_YNG = circle_photo("old_hands", 340, 0.5, 0.45), circle_photo("young_man_laugh", 340, 0.5, 0.42)
-RING_R = red_ring(340)
-def draw_myth(o, t):
-    if not (6.40 <= t < 11.30): return
-    fade = 1 - ease((t - 10.85) / 0.45)
-    a, dy = enter(t, 6.5); put(o, MY_LBL, W / 2, 150 + dy, a * fade)
-    a, dy = enter(t, 7.6); put(o, MY_T, W / 2, 240 + dy, a * fade)
-    for x, C, L_, t_in in [(300, C_OLD, MY_L1, 6.8), (780, C_YNG, MY_L2, 7.1)]:
-        a, dy = enter(t, t_in); put(o, C, x, 520 + dy, a * fade); put(o, L_, x, 735 + dy, a * fade)
-    if t >= 9.45: put(o, RED_H, 300 + 120, 520 + 120, ease((t - 9.45) / 0.4) * fade, 1 + 0.08 * max(0, math.sin((t - 9.5) * 7)))
-    if t >= 10.22:
-        u = ease((t - 10.22) / 0.4)
-        put(o, RING_R, 780, 520, u * fade); put(o, RED_H, 780 + 120, 520 + 120, u * fade, 1 + 0.1 * math.sin((t - 10.2) * 8) ** 2)
-        put(o, MY_STAMP, W / 2, 520, ease((t - 10.22) / 0.3) * fade, 1.0 + 0.5 * (1 - ease((t - 10.22) / 0.35)), -10)
-
-# --- age chart keeps its shape; real faces instead of figures
-PY_M, PY_W = circle_photo("young_man_beard", 150, 0.55, 0.40), circle_photo("young_woman", 150, 0.5, 0.33)
-
-# --- no pain / no symptoms over the photo
-NP_P, NS_P = pill("No pain", F("Black", 64), (24, 30, 46)), pill("No symptoms", F("Black", 64), (24, 30, 46))
-def draw_nopain(o, t):
-    if not (30.95 <= t < 34.60): return
-    fade = 1 - ease((t - 34.15) / 0.45)
-    for y, Pp, t_in in [(250, NP_P, 32.55), (400, NS_P, 33.25)]:
-        a, dy = enter(t, t_in - 0.35); x = 120 + Pp.shape[1] / 2 + 50
-        put(o, Pp, x, y + dy, a * fade)
-        if t >= t_in:
-            u = (t - t_in) / 0.45; put(o, NX, 120, y, ease(u * 1.5) * fade, 0.8 + 0.2 * back(u))
-    a, dy = enter(t, 33.85); put(o, NP_END, W / 2, 790 + dy, a * fade)
-
-def draw_gauge(o, t): return
-def draw_prevention(o, t):
-    if not (25.15 <= t < 26.70): return
-    fade = 1 - ease((t - 26.40) / 0.30)
-    a, dy = enter(t, 25.20); put(o, PV_PRE, W / 2, 230 + dy, a * fade)
-    u = ease((t - 25.25) / 0.7); put(o, PV_SHIELD, W / 2, 430, u * fade, 0.7 + 0.3 * u)
-    z = 0.55 + 0.45 * ease((t - 25.35) / 0.6) + 0.10 * max(0, t - 25.95)
-    put(o, PV_WORD, W / 2, 680, ease((t - 25.35) / 0.4) * fade, z)
-
 # --- 1 in 3: three real young faces, the third ringed red
-FACES = [circle_photo("young_man_beard", 195, 0.55, 0.40), circle_photo("young_woman", 195, 0.5, 0.33),
-         circle_photo("young_man_laugh", 195, 0.5, 0.42, ring=(255, 76, 76), rw=11)]
-
-# --- 25 -> 45 timeline with a face at each end
-C25, C45 = circle_photo("young_man_laugh", 210, 0.5, 0.42), circle_photo("man_45", 210, 0.5, 0.36, ring=(255, 76, 76), rw=9)
-def draw_timeline(o, t):
-    t0, t1 = TL
-    if not (t0 <= t < t1): return
-    fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
-    a, dy = enter(t, 34.70); put(o, TL_T1, W / 2, 160 + dy, a * fade)
-    xa, xb, y = 200, 880, 580
-    u_ax = ease((t - 34.9) / 0.6)
-    if u_ax > 0:
-        x1 = int(xa + (xb - xa) * u_ax)
-        o[y - 3:y + 3, xa:x1] = o[y - 3:y + 3, xa:x1] * (1 - 0.5 * fade) + np.array(GREY, np.float32) * 0.5 * fade
-    u_fill = ease((t - 39.6) / 2.0)
-    if u_fill > 0:
-        x1 = int(xa + (xb - xa) * u_fill)
-        grad = np.linspace(0, 1, xb - xa)[None, :x1 - xa, None]
-        col = np.array([255, 190, 110], np.float32) * (1 - grad) + np.array(RED, np.float32) * grad
-        o[y - 9:y + 9, xa:x1] = o[y - 9:y + 9, xa:x1] * (1 - fade) + col * fade
-        a2, dy2 = enter(t, 40.2); put(o, TL_MID, W / 2, y - 70 + dy2, a2 * fade)
-    for (age_t, x, C, lab, txt) in [(35.30, xb, C45, TL_45L, TL_45T), (39.58, xa, C25, TL_25L, TL_25T)]:
-        if t < age_t: continue
-        u = (t - age_t) / 0.45; al = ease(u * 1.4) * fade
-        put(o, C, x, 380, al, 0.85 + 0.15 * back(u))
-        col = RED if x == xb else (255, 190, 110)
-        dot = np.zeros((60, 60, 4), np.float32); cv2.circle(dot, (30, 30), 24, (*[c / 255 for c in col], 1.0), -1, cv2.LINE_AA)
-        cv2.circle(dot, (30, 30), 10, (1, 1, 1, 1), -1, cv2.LINE_AA)
-        put(o, dot, x, y, al); put(o, lab, x, y + 58, al); put(o, txt, x, y + 108, al)
-    a3, dy3 = enter(t, 42.05); put(o, TL_SUD, W / 2, 810 + dy3, a3 * fade)
+FACES = [PERSON_G, PERSON_G, PERSON_R]
 
 # --- young heart attacks over a Mumbai crowd; the line rises on "uncommon"
 def draw_rise(o, t):
