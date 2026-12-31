@@ -10,6 +10,7 @@ Naman's brief:
   - cut: "young" in "one third of the young population", the repeated "one third of the population", "haina", "woh"
   - pass 2: calmer pace (slower entrances, no hard pops), the gap / 25-45 / "no need to check" told with sketches and the
     artery-calcium picture instead of words,
+    pass 4: fewer words, yellow marker highlights on key words, Learn More button on a 4 s end card,
     pass 3: PREVENTION in blue zooming in, an all-ages men/women chart with 25-45 picked out, illustrated myth /
     no-pain cards / risk gauge instead of word panels, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
     "Where does your heart stand?" image holds 3 s at the punch line
@@ -54,7 +55,7 @@ for a, b in PIECES:
     s[:r] *= np.linspace(0, 1, r)[:, None]; s[-r:] *= np.linspace(1, 0, r)[:, None]; segs.append(s)
 mix = np.concatenate(segs)
 END_OUT = None
-_end_out = omap(71.00) + 3.0
+_end_out = omap(71.00) + 4.0
 if len(mix) < int(_end_out * SR): mix = np.concatenate([mix, np.zeros((int(_end_out * SR) - len(mix) + SR // 10, 2), np.float32)])
 wav = os.path.join(TMP, "mix.wav")
 with wave.open(wav, "wb") as wf:
@@ -73,21 +74,44 @@ def ease(v):
     v = min(max(v, 0.0), 1.0); return v * v * (3 - 2 * v)
 def back(v):                               # ease-out with a little overshoot
     v = min(max(v, 0.0), 1.0); c = 0.7; return 1 + (c + 1) * (v - 1) ** 3 + c * (v - 1) ** 2
-def words(text, base=WHITE):               # *red*  _blue_
+HLC = "HL"                                 # marker colour sentinel
+MARK = (255, 212, 0)
+def words(text, base=WHITE):               # *red*  _blue_  ^highlighter^
     out, cur = [], base
     for tok in text.split(" "):
         if tok.startswith("*"): cur = RED
         if tok.startswith("_"): cur = BLUE
-        w = tok.replace("*", "").replace("_", "")
+        if tok.startswith("^"): cur = HLC
+        w = tok.replace("*", "").replace("_", "").replace("^", "")
         out.append((w, cur))
-        if tok.rstrip(",.?!\"'").endswith(("*", "_")): cur = base
+        if tok.rstrip(",.?!\"'").endswith(("*", "_", "^")): cur = base
     return out
 def text_img(text, font, base=WHITE, stroke=0, stroke_col=(0, 0, 0), shadow=True, track=0):
     ws = words(text, base); d0 = ImageDraw.Draw(Image.new("L", (1, 1))); sp = d0.textlength(" ", font=font)
     lens = [d0.textlength(w, font=font) + track * len(w) for w, _ in ws]
     tw = int(sum(lens) + sp * (len(ws) - 1)) + 2 * stroke + 30; asc, desc = font.getmetrics(); th = asc + desc + 2 * stroke + 30
     img = Image.new("RGBA", (tw, th), (0, 0, 0, 0)); d = ImageDraw.Draw(img); x = 15 + stroke
-    for (w, col), L in zip(ws, lens):
+    pad = max(6, int(font.size * 0.14)); xs, xx = [], x
+    for i_, L in enumerate(lens):               # extra room around marker runs
+        if ws[i_][1] == HLC and (i_ == 0 or ws[i_ - 1][1] != HLC): xx += pad
+        xs.append(xx); xx += L + sp
+        if ws[i_][1] == HLC and (i_ + 1 == len(ws) or ws[i_ + 1][1] != HLC): xx += pad
+    if xx - sp + stroke + 15 > tw:
+        img = Image.new("RGBA", (int(xx - sp + stroke + 16), th), (0, 0, 0, 0)); d = ImageDraw.Draw(img); tw = img.width
+    k = 0
+    while k < len(ws):                        # marker bands behind ^...^ runs
+        if ws[k][1] == HLC:
+            k2 = k
+            while k2 + 1 < len(ws) and ws[k2 + 1][1] == HLC: k2 += 1
+            d.rounded_rectangle((xs[k] - pad, 15 + stroke + font.size * 0.10, xs[k2] + lens[k2] + pad, 15 + stroke + font.size * 1.12),
+                                int(font.size * 0.18), fill=MARK + (255,))
+            k = k2 + 1
+        else: k += 1
+    ws = [(w, INK if c == HLC else c) for w, c in ws]
+    for i_, ((w, col), L) in enumerate(zip(ws, lens)):
+        x = xs[i_]
+        if col == INK and stroke:
+            d.text((x, 15 + stroke), w, font=font, fill=col + (255,)); continue
         if track:
             for ch in w:
                 d.text((x, 15 + stroke), ch, font=font, fill=col + (255,), stroke_width=stroke, stroke_fill=stroke_col + (255,))
@@ -253,7 +277,7 @@ KB_W, KB_H = 1020, int(1020 * 941 / 1672)
 KB_FOCUS = (600, 390)                         # the calcium deposit in the picture
 KB_MASK = np.zeros((KB_H, KB_W), np.float32); cv2.rectangle(KB_MASK, (0, 0), (KB_W - 1, KB_H - 1), 1, -1)
 KB_MASK = cv2.GaussianBlur(cv2.erode(KB_MASK, np.ones((5, 5), np.uint8)), (0, 0), 1.2)[..., None]
-RISK_PILL = pill("where the risk hides", F("Bold", 36), (200, 40, 48))
+RISK_PILL = pill("hidden risk", F("Bold", 36), (200, 40, 48))
 def draw_kb(o, t, t_in, t_end, fade):
     u = ease((t - t_in) / 0.7); z = ease((t - t_in) / max(0.1, t_end - t_in)) * 0.22   # slow push-in on the deposit
     ih, iw = HEART_IMG.shape[:2]; cw, ch = iw / (1 + z), ih / (1 + z)
@@ -276,12 +300,26 @@ _cov = cv2.resize(END_IMG, (int(END_IMG.shape[1] * H / END_IMG.shape[0]), H), in
 _x = (_cov.shape[1] - W) // 2
 END_BG = cv2.GaussianBlur(_cov[:, _x:_x + W], (0, 0), 38) * 0.50
 _sh = np.zeros((H, W), np.float32); _sh[960 - 300:960 + 320, 10:W - 10] = 1; END_BG *= (1 - cv2.GaussianBlur(_sh, (0, 0), 22) * 0.55)[..., None]
+def cta_button():
+    w, h = 600, 132; img = Image.new("RGBA", (w + 80, h + 80), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.rounded_rectangle((40, 40, 40 + w, 40 + h), h // 2, fill=(40, 120, 230, 255))
+    d.text((40 + w / 2 - 22, 40 + h / 2), "Learn More", font=F("ExtraBold", 60), fill=(255, 255, 255, 255), anchor="mm")
+    ax = 40 + w - 92; ay = 40 + h / 2
+    d.line([(ax, ay - 20), (ax + 20, ay), (ax, ay + 20)], fill=(255, 255, 255, 255), width=9, joint="curve")
+    arr = np.asarray(img).astype(np.float32) / 255
+    glow = cv2.GaussianBlur(arr[..., 3], (0, 0), 16) * 0.55; out = arr.copy()
+    out[..., :3] = arr[..., :3] * arr[..., 3:4] + np.array([0.30, 0.60, 1.0]) * (1 - arr[..., 3:4])
+    out[..., 3] = np.maximum(arr[..., 3], glow); return out
+CTA = cta_button()
 def end_frame(te):                            # te = seconds into the end card
     z = 1 + 0.045 * ease(te / 3.0); fw = int(W * z); fh = int(fw * END_IMG.shape[0] / END_IMG.shape[1])
     fg = cv2.resize(END_IMG, (fw, fh), interpolation=cv2.INTER_AREA)
     o = END_BG.copy(); y0 = 960 - fh // 2; x0 = (W - fw) // 2
     xa = max(0, x0); sub = fg[:, xa - x0:xa - x0 + min(W, fw)]
     o[y0:y0 + fh, xa:xa + sub.shape[1]] = sub
+    u = (te - 0.9) / 0.6                      # Learn More rises in under the picture, then breathes
+    if u > 0:
+        put(o, CTA, W / 2, 1440 + (1 - ease(u)) * 40, ease(u), 1.0 + 0.03 * math.sin(max(0, te - 1.5) * 3.2))
     return o
 
 PANELS = []                                # (t0, t1, [elements]); element = (t_in, image, cx, cy, kind)
@@ -289,32 +327,29 @@ def P(t0, t1, *els): PANELS.append((t0, t1, list(els)))
 P(11.30, 15.05,                             # the gap: a sketch, not just a word
   (11.45, LBL("THE GAP", (200, 40, 48)), W / 2, 200, "slide"),
   (11.90, SK_GAP, W / 2, 470, "fadein"),
-  (13.65, text_img("They don't know the condition", FBD), W / 2, 745, "slide"),
-  (14.00, text_img("of their own heart", FBD), W / 2, 810, "slide"))
+  (13.65, text_img("Heart condition: ^unknown^", F("ExtraBold", 62)), W / 2, 770, "slide"))
 P(15.05, 19.60,                             # condition of their heart: the artery / calcium picture
-  (15.10, LBL("CONDITION OF THEIR HEART", (32, 84, 150)), W / 2, 190, "slide"),
+  (15.10, LBL("HEART CONDITION", (32, 84, 150)), W / 2, 190, "slide"),
   (15.10, None, W / 2, 520, "kb"))
 P(22.85, 26.70,
-  (22.95, text_img("They don't feel the need", FBD), W / 2, 220, "slide", 25.15),
+  (22.95, text_img("^No^ heart check-ups", F("ExtraBold", 66)), W / 2, 220, "slide", 25.15),
   (23.40, SK_CHECK, W / 2, 500, "fadein", 25.15),
-  (24.40, text_img("to get their heart checked", FBD), W / 2, 780, "slide", 25.15))
+  (24.40, text_img("\"no need\"", F("ExtraBold", 58), GREY), W / 2, 790, "slide", 25.15))
 P(26.70, 30.95,                             # her line, the bubble pointing down at her in the two-shot
-  (26.72, text_img("the usual mindset", FSB, GREY), W / 2 + 50, 380, "slide"),
   (26.75, box([("\u201cI am young,", F("ExtraBold", 64), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 64), INK)],
               tail=True, tail_x=0.74, tail_to=0.14, tail_len=125), W / 2 + 50, 640, "pop"))
 NP, NS = text_img("No pain", F("Black", 96)), text_img("No symptoms", F("Black", 96))
 TL = (34.60, 43.10)                        # the 25 -> 45 timeline, drawn live
 P(43.10, 57.40,
-  (43.25, text_img("*1 in 3*", F("Black", 170)), W / 2, 270, "pop"),
+  (43.25, text_img("*1 in 3*", F("Black", 170)), W / 2, 245, "pop"),
   (44.20, None, 0, 0, "people"),
-  (45.85, text_img("STEMI patients in India", FBD), W / 2, 590, "slide"),
-  (47.75, pill("STEMI = severe heart attack", F("Bold", 36), (200, 40, 48)), W / 2, 690, "pop"),
-  (50.20, pill("major coronary artery block", F("Bold", 36), (70, 82, 110)), W / 2, 770, "pop"),
-  (54.15, text_img("were *under 50*", F("Black", 78)), W / 2, 590, "swap"))
+  (45.85, text_img("^STEMI^ patients, India", FBD), W / 2, 620, "slide"),
+  (47.75, pill("severe heart attack", F("Bold", 36), (200, 40, 48)), W / 2, 710, "pop"),
+  (50.20, pill("major coronary artery block", F("Bold", 36), (70, 82, 110)), W / 2, 790, "pop"),
+  (54.15, text_img("were *under 50*", F("Black", 78)), W / 2, 620, "swap"))
 RISE = (57.40, 66.60)
 P(66.60, DUR,
-  (67.40, text_img("Young people don't know", FBD), W / 2, 230, "slide"),
-  (69.80, text_img("their _heart health_", FXB), W / 2, 320, "slide"))
+  (67.40, text_img("Their ^heart health^ ?", F("ExtraBold", 72)), W / 2, 260, "slide"))
 PERSON_G, PERSON_R = person((96, 110, 140)), person(RED)
 # the 1-in-3 panel: "STEMI patients in India" gives way to "were under 50" at 54.15
 def stat_fix():
@@ -340,7 +375,7 @@ def draw_panel(o, t):
             if kind == "people":
                 for k in range(3):
                     uk = ease((t - t_in - k * 0.30) / 0.55)
-                    put(o, PERSON_R if k == 2 else PERSON_G, W / 2 + (k - 1) * 150, 445 + (1 - uk) * 30, uk * fade)
+                    put(o, PERSON_R if k == 2 else PERSON_G, W / 2 + (k - 1) * 150, 465 + (1 - uk) * 30, uk * fade)
                 continue
             a, dy = enter(t, t_in); f2 = fade
             if kind == "slide_until": kind = "slide"
@@ -360,10 +395,10 @@ def draw_panel(o, t):
 
 # timeline panel (34.25 - 43.10): heart attack at 45 ... disease began at 25 ... doesn't happen suddenly
 TL_T1 = text_img("Heart attack at *45* ?", F("Black", 74))
-TL_SUD = text_img("It doesn't happen *suddenly*", F("ExtraBold", 54))
+TL_SUD = text_img("^Not sudden^", F("ExtraBold", 66))
 TL_25L, TL_45L = text_img("AGE 25", F("ExtraBold", 40), GREY), text_img("AGE 45", F("ExtraBold", 40), GREY)
 TL_25T, TL_45T = text_img("disease begins", F("Bold", 38), (255, 190, 110)), text_img("heart attack", F("Bold", 38), RED)
-TL_MID = text_img("20 silent years of build-up", F("SemiBold", 36), GREY)
+TL_MID = text_img("*20 silent years*", F("ExtraBold", 44))
 def draw_timeline(o, t):
     t0, t1 = TL
     if not (t0 <= t < t1): return
@@ -391,14 +426,14 @@ def draw_timeline(o, t):
     a3, dy3 = enter(t, 42.05); put(o, TL_SUD, W / 2, 760 + dy3, a3 * fade)
 
 # rising panel (57.40 - 66.60): young people ARE getting heart attacks; traditionally uncommon
-RISE_1, RISE_2 = text_img("Young people *are*", F("ExtraBold", 66)), text_img("getting *heart attacks*", F("ExtraBold", 66))
-RISE_L1, RISE_L2 = text_img("traditionally: uncommon", F("SemiBold", 34), GREY), text_img("now: rising", F("Bold", 38), RED)
+RISE_1, RISE_2 = text_img("^Young^ heart attacks", F("ExtraBold", 70)), text_img("", F("ExtraBold", 10))
+RISE_L1, RISE_L2 = text_img("then: rare", F("SemiBold", 36), GREY), text_img("now: *rising*", F("ExtraBold", 42))
 def draw_rise(o, t):
     t0, t1 = RISE
     if not (t0 <= t < t1): return
     fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
     a, dy = enter(t, 57.70); put(o, RISE_1, W / 2, 230 + dy, a * fade)
-    a, dy = enter(t, 60.45); put(o, RISE_2, W / 2, 320 + dy, a * fade)
+    pass
     u = ease((t - 63.9) / 1.8)
     if u <= 0: return
     xa, xb, yb, yt = 190, 890, 760, 470
@@ -452,7 +487,7 @@ def glow_text(text, font, col):
 # --- 6.40-11.30 common belief: an older person vs a young person ... MYTH
 OLD_F, YOUNG_F = fig("old", 300, (128, 140, 168)), fig("man", 300, (128, 140, 168))
 RED_H, GREY_H = heart_icon(70, RED), heart_icon(70, (95, 106, 132))
-MY_T = text_img("Only *old people* get heart attacks", F("ExtraBold", 56))
+MY_T = text_img("Only ^old people^ ?", F("ExtraBold", 72))
 MY_L1, MY_L2 = text_img("60+", F("ExtraBold", 44), GREY), text_img("25", F("ExtraBold", 44), GREY)
 MY_STAMP = stamp("MYTH"); MY_LBL = LBL("COMMON BELIEF", (70, 82, 110))
 def draw_myth(o, t):
@@ -473,11 +508,11 @@ def draw_myth(o, t):
 AGES = ["70+", "65", "60", "55", "50", "45", "40", "35", "30", "25", "20", "15", "10", "5", "0"]
 VALS = [0.30, 0.24, 0.30, 0.37, 0.45, 0.53, 0.62, 0.70, 0.78, 0.85, 0.91, 0.95, 0.94, 0.90, 0.86]
 HL = {6, 7, 8, 9}                             # bands 25-29 ... 40-44  -> "25 to 45"
-PY_LBL = LBL("ALL AGE GROUPS", (70, 82, 110)); PY_LBL2 = LBL("AGE 25 – 45", (200, 40, 48))
+PY_LBL = LBL("ALL AGES", (70, 82, 110)); PY_LBL2 = LBL("AGE 25 – 45", (200, 40, 48))
 PY_M, PY_W = fig("man", 120, (86, 150, 230)), fig("woman", 120, (236, 112, 158))
 PY_MT, PY_WT = text_img("MEN", F("ExtraBold", 36), (120, 175, 245)), text_img("WOMEN", F("ExtraBold", 36), (245, 140, 180))
 PY_AGE = [text_img(a_, F("SemiBold", 22), GREY, shadow=False) for a_ in AGES]
-PY_NOTE = text_img("men and women, 25 to 45", F("SemiBold", 36), GREY)
+PY_NOTE = text_img("", F("SemiBold", 10))
 def draw_pyramid(o, t):
     if not (19.60 <= t < 22.85): return
     fade = 1 - ease((t - 22.40) / 0.45); hl = ease((t - 20.35) / 0.6)
@@ -505,7 +540,7 @@ def draw_pyramid(o, t):
         a2, dy2 = enter(t, 20.9); put(o, PY_NOTE, W / 2, 838 + dy2, a2 * fade)
 
 # --- 25.15-26.70 PREVENTION, blue, zooming in: that's what they have to do
-PV_PRE = text_img("what they really need", F("SemiBold", 44), GREY)
+PV_PRE = text_img("what they need", F("SemiBold", 46), GREY)
 PV_WORD = glow_text("PREVENTION", F("Black", 140), BLUE)
 def shield_icon(size=200):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0)); d = ImageDraw.Draw(img); s_ = size / 200
@@ -536,12 +571,12 @@ def ic_symp(d):                                # thermometer + ECG
     d.rectangle((132, 120, 148, 220), fill=(255, 76, 76, 255))
     d.line([(190, 160), (215, 160), (228, 120), (246, 210), (262, 140), (276, 170), (310, 170)], fill=(255, 76, 76, 255), width=8, joint="curve")
 NP_C, NS_C = card_img(ic_pain, "No pain"), card_img(ic_symp, "No symptoms")
-NX = X_mark(84); NP_LBL = LBL("WHY THEY DON'T CHECK", (70, 82, 110))
-NP_END = text_img("so they *don't know*", F("ExtraBold", 66))
+NX = X_mark(84); NP_LBL = LBL("", (70, 82, 110))
+NP_END = text_img("so they ^don't know^", F("ExtraBold", 66))
 def draw_nopain(o, t):
     if not (30.95 <= t < 34.60): return
     fade = 1 - ease((t - 34.15) / 0.45)
-    a, dy = enter(t, 31.10); put(o, NP_LBL, W / 2, 190 + dy, a * fade)
+    pass
     for x, C, t_in in [(310, NP_C, 32.55), (770, NS_C, 33.25)]:
         a, dy = enter(t, t_in - 0.9); put(o, C, x, 470 + dy, a * fade)
         if t >= t_in:
@@ -564,22 +599,22 @@ def draw_gauge(o, t):
 
 # ---------------------------------------------------------------- captions (source seconds)
 CAPS = [
-    (0.00, "I really want to understand"), (1.50, "why young people nowadays"), (3.68, "are facing this problem"),
-    (5.00, "of *heart attack*"), (6.46, "Because they have that concept"), (8.28, "that only old people"),
-    (9.50, "get *heart attack*,"), (10.22, "not young."), (11.46, "So the gap here is"), (13.70, "they are *unaware*"),
-    (14.76, "of the condition"), (16.08, "of their heart,"), (16.74, "their _heart health_,"),
-    (18.48, "their _cardiovascular health_."), (19.50, "Age group of 25 to 45 years old."), (21.50, "Absolutely. Okay."),
-    (22.94, "Those people, they don't see"), (24.50, "the need of signing up"), (26.12, "for _prevention_."),
+    (0.00, "I really want to understand"), (1.50, "why ^young^ people nowadays"), (3.68, "are facing this problem"),
+    (5.00, "of ^heart attack^"), (6.46, "Because they have that concept"), (8.28, "that only ^old people^"),
+    (9.50, "get *heart attack*,"), (10.22, "not young."), (11.46, "So the gap here is"), (13.70, "they are ^unaware^"),
+    (14.76, "of the ^condition^"), (16.08, "of their heart,"), (16.74, "their _heart health_,"),
+    (18.48, "their _cardiovascular health_."), (19.50, "Age group of ^25 to 45^ years old."), (21.50, "Absolutely. Okay."),
+    (22.94, "Those people, they don't see"), (24.50, "the need of signing up"), (26.12, "for ^prevention^."),
     (26.50, "\"I am young,"), (27.76, "mujhe kuch nahi hoga.\""), (28.96, "Aisa aap kehna chah rahe hain?"),
-    (30.26, "Exactly."), (31.12, "They don't see the need"), (32.02, "because they don't have *pain*,"),
-    (33.36, "they don't have any *symptoms*."), (34.34, "If someone is having"), (35.06, "*heart attack* at 45,"),
-    (37.42, "that means he or she"), (38.70, "has developed that"), (39.58, "*heart disease* at 25,"),
-    (42.08, "so it doesn't happen suddenly."), (43.20, "One third of the population"), (44.88, "in India,"),
-    (45.88, "who represented *STEMI*,"), (47.74, "which is a *severe heart attack*,"), (49.70, "it's called"),
-    (50.18, "*major coronary artery block*,"), (54.10, "they were under the age of *50*."), (57.46, "So, we know that"),
+    (30.26, "Exactly."), (31.12, "They don't see the need"), (32.02, "because they don't have ^pain^,"),
+    (33.36, "they don't have any ^symptoms^."), (34.34, "If someone is having"), (35.06, "*heart attack* at 45,"),
+    (37.42, "that means he or she"), (38.70, "has developed that"), (39.58, "^heart disease^ at 25,"),
+    (42.08, "so it doesn't happen ^suddenly^."), (43.20, "One third of the population"), (44.88, "in India,"),
+    (45.88, "who represented ^STEMI^,"), (47.74, "which is a *severe heart attack*,"), (49.70, "it's called"),
+    (50.18, "*major coronary artery block*,"), (54.10, "they were ^under the age of 50^."), (57.46, "So, we know that"),
     (58.78, "younger population is getting"), (60.50, "*heart attack*,"), (61.08, "but we're so hyper-focused on it"),
-    (64.18, "because traditionally"), (65.06, "it was uncommon."), (67.10, "So young people"),
-    (68.22, "don't know their _heart health_."), (71.06, "Where do they stand?"),
+    (64.18, "because traditionally"), (65.06, "it was ^uncommon^."), (67.10, "So young people"),
+    (68.22, "don't know their ^heart health^."), (71.06, "^Where do they stand?^"),
 ]
 F_CAP = F("ExtraBold", 50)
 CAP_IMGS = [text_img(c, F_CAP, stroke=5) for _, c in CAPS]
@@ -633,7 +668,7 @@ enc = None if os.environ.get("PREVIEW") else subprocess.Popen(["ffmpeg", "-v", "
 BG_SH = BG * (1 - VSHADOW[..., None])
 PREVIEW = [float(v) for v in os.environ.get("PREVIEW", "").split(",") if v]
 n = 0
-END_OUT = omap(END_SRC); TOTAL_OUT = END_OUT + 3.0
+END_OUT = omap(END_SRC); TOTAL_OUT = END_OUT + 4.0
 def finish(o, t_out):
     if t_out >= END_OUT:
         a = ease((t_out - END_OUT) / 0.6); o[:] = o * (1 - a) + end_frame(t_out - END_OUT) * a
