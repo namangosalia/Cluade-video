@@ -9,7 +9,9 @@ Naman's brief:
     their heart health, their cardiovascular health"
   - cut: "young" in "one third of the young population", the repeated "one third of the population", "haina", "woh"
   - pass 2: calmer pace (slower entrances, no hard pops), the gap / 25-45 / "no need to check" told with sketches and the
-    artery-calcium picture instead of words, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
+    artery-calcium picture instead of words,
+    pass 3: PREVENTION in blue zooming in, an all-ages men/women chart with 25-45 picked out, illustrated myth /
+    no-pain cards / risk gauge instead of word panels, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
     "Where does your heart stand?" image holds 3 s at the punch line
 """
 import json, math, os, subprocess, wave
@@ -284,11 +286,6 @@ def end_frame(te):                            # te = seconds into the end card
 
 PANELS = []                                # (t0, t1, [elements]); element = (t_in, image, cx, cy, kind)
 def P(t0, t1, *els): PANELS.append((t0, t1, list(els)))
-P(6.40, 11.30,
-  (6.50, LBL("COMMON BELIEF", (70, 82, 110)), W / 2, 230, "slide"),
-  (7.70, text_img("Only *old people*", FXB), W / 2, 380, "slide"),
-  (9.30, text_img("get heart attacks", FXB), W / 2, 470, "slide"),
-  (10.22, stamp("MYTH"), W / 2, 640, "stamp"))
 P(11.30, 15.05,                             # the gap: a sketch, not just a word
   (11.45, LBL("THE GAP", (200, 40, 48)), W / 2, 200, "slide"),
   (11.90, SK_GAP, W / 2, 470, "fadein"),
@@ -297,25 +294,15 @@ P(11.30, 15.05,                             # the gap: a sketch, not just a word
 P(15.05, 19.60,                             # condition of their heart: the artery / calcium picture
   (15.10, LBL("CONDITION OF THEIR HEART", (32, 84, 150)), W / 2, 190, "slide"),
   (15.10, None, W / 2, 520, "kb"))
-P(19.60, 22.85,
-  (19.62, LBL("AGE GROUP", (70, 82, 110)), W / 2, 200, "slide"),
-  (19.95, text_img("*25 – 45*", F("Black", 150)), W / 2, 335, "pop"),
-  (20.40, SK_AGE, W / 2, 600, "fadein"),
-  (21.30, text_img("don't know where their heart stands", FSB, GREY), W / 2, 800, "slide"))
-P(22.85, 26.45,
-  (22.95, text_img("They don't feel the need", FBD), W / 2, 220, "slide"),
-  (23.40, SK_CHECK, W / 2, 500, "fadein"),
-  (24.60, text_img("to get their heart checked", FBD), W / 2, 780, "slide"))
-P(26.45, 30.95,                             # her line, the bubble pointing down at her in the two-shot
-  (26.50, text_img("the usual mindset", FSB, GREY), W / 2 + 50, 380, "slide"),
-  (26.55, box([("\u201cI am young,", F("ExtraBold", 64), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 64), INK)],
+P(22.85, 26.70,
+  (22.95, text_img("They don't feel the need", FBD), W / 2, 220, "slide", 25.15),
+  (23.40, SK_CHECK, W / 2, 500, "fadein", 25.15),
+  (24.40, text_img("to get their heart checked", FBD), W / 2, 780, "slide", 25.15))
+P(26.70, 30.95,                             # her line, the bubble pointing down at her in the two-shot
+  (26.72, text_img("the usual mindset", FSB, GREY), W / 2 + 50, 380, "slide"),
+  (26.75, box([("\u201cI am young,", F("ExtraBold", 64), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 64), INK)],
               tail=True, tail_x=0.74, tail_to=0.14, tail_len=125), W / 2 + 50, 640, "pop"))
 NP, NS = text_img("No pain", F("Black", 96)), text_img("No symptoms", F("Black", 96))
-P(30.95, 34.60,
-  (31.10, LBL("WHY THEY DON'T CHECK", (70, 82, 110)), W / 2, 220, "slide"),
-  (32.70, NP, 250 + NP.shape[1] / 2, 380, "slide"), (32.70, X_mark(76), 200, 382, "pop"),
-  (33.36, NS, 250 + NS.shape[1] / 2, 520, "slide"), (33.36, X_mark(76), 200, 522, "pop"),
-  (33.90, text_img("so they *don't know*", F("ExtraBold", 66)), W / 2, 690, "slide"))
 TL = (34.60, 43.10)                        # the 25 -> 45 timeline, drawn live
 P(43.10, 57.40,
   (43.25, text_img("*1 in 3*", F("Black", 170)), W / 2, 270, "pop"),
@@ -326,8 +313,8 @@ P(43.10, 57.40,
   (54.15, text_img("were *under 50*", F("Black", 78)), W / 2, 590, "swap"))
 RISE = (57.40, 66.60)
 P(66.60, DUR,
-  (67.40, text_img("Young people don't know", FBD), W / 2, 330, "slide"),
-  (69.80, text_img("their _heart health_", FXB), W / 2, 420, "slide"))
+  (67.40, text_img("Young people don't know", FBD), W / 2, 230, "slide"),
+  (69.80, text_img("their _heart health_", FXB), W / 2, 320, "slide"))
 PERSON_G, PERSON_R = person((96, 110, 140)), person(RED)
 # the 1-in-3 panel: "STEMI patients in India" gives way to "were under 50" at 54.15
 def stat_fix():
@@ -356,9 +343,10 @@ def draw_panel(o, t):
                     put(o, PERSON_R if k == 2 else PERSON_G, W / 2 + (k - 1) * 150, 445 + (1 - uk) * 30, uk * fade)
                 continue
             a, dy = enter(t, t_in); f2 = fade
-            if kind == "slide_until":
-                f2 = fade * (1 - ease((t - e[5]) / 0.2))
-                kind = "slide"
+            if kind == "slide_until": kind = "slide"
+            if len(e) > 5:
+                f2 = fade * (1 - ease((t - e[5]) / 0.4))
+                if f2 <= 0: continue
             if kind == "pop":
                 u = (t - t_in) / 0.60; put(o, img, cx, cy, ease(u * 1.4) * f2, 0.82 + 0.18 * back(u))
             elif kind == "stamp":
@@ -430,6 +418,149 @@ def draw_rise(o, t):
         o[:] = o * (1 - al) + lay[..., :3] * 255 * al
     put(o, RISE_L1, 360, yb + 50, ease((t - 64.3) / 0.4) * fade)
     if u > 0.75: put(o, RISE_L2, xb - 60, yt - 40, ease((u - 0.75) / 0.25) * fade)
+
+
+# ================================================================ illustrated panels (pass 3)
+def fig(kind, h=300, col=(150, 165, 195), heart=None):   # simple figures: "man", "woman", "old"
+    s_ = h / 300; img = Image.new("RGBA", (int(220 * s_), int(320 * s_)), (0, 0, 0, 0)); d = ImageDraw.Draw(img); cx = 110 * s_
+    c = col + (255,)
+    if kind == "old":
+        d.ellipse((cx - 40 * s_, 10 * s_, cx + 40 * s_, 90 * s_), fill=c)
+        d.rounded_rectangle((cx - 72 * s_, 100 * s_, cx + 62 * s_, 300 * s_), int(55 * s_), fill=c)
+        d.line((cx + 92 * s_, 170 * s_, cx + 92 * s_, 312 * s_), fill=(200, 175, 140, 255), width=int(10 * s_))
+        d.arc((cx + 62 * s_, 150 * s_, cx + 112 * s_, 200 * s_), 180, 360, fill=(200, 175, 140, 255), width=int(10 * s_))
+        d.ellipse((cx - 44 * s_, 4 * s_, cx + 44 * s_, 40 * s_), fill=(225, 228, 235, 255))       # grey hair
+    elif kind == "woman":
+        d.ellipse((cx - 40 * s_, 10 * s_, cx + 40 * s_, 90 * s_), fill=c)
+        d.polygon([(cx - 40 * s_, 100 * s_), (cx + 40 * s_, 100 * s_), (cx + 92 * s_, 300 * s_), (cx - 92 * s_, 300 * s_)], fill=c)
+        d.pieslice((cx - 48 * s_, 4 * s_, cx + 48 * s_, 110 * s_), 150, 390, fill=c)               # hair
+    else:
+        d.ellipse((cx - 40 * s_, 10 * s_, cx + 40 * s_, 90 * s_), fill=c)
+        d.rounded_rectangle((cx - 82 * s_, 100 * s_, cx + 82 * s_, 300 * s_), int(55 * s_), fill=c)
+    if heart:
+        hp = heart_poly(cx - 18 * s_, 175 * s_, 1.9 * s_); d.polygon(hp, fill=heart + (255,))
+    return np.asarray(img).astype(np.float32) / 255
+def heart_icon(size, col):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.polygon(heart_poly(size / 2, size * 0.47, size / 36), fill=col + (255,)); return np.asarray(img).astype(np.float32) / 255
+def glow_text(text, font, col):
+    t = text_img(text, font, col, shadow=False); a = t[..., 3]
+    g = cv2.GaussianBlur(a, (0, 0), 18) * 0.9; out = np.zeros_like(t); out[..., :3] = np.array(col, np.float32) / 255
+    out[..., 3] = np.maximum(g, a); al = a[..., None]; out[..., :3] = out[..., :3] * (1 - al) + t[..., :3] * al
+    return out
+
+# --- 6.40-11.30 common belief: an older person vs a young person ... MYTH
+OLD_F, YOUNG_F = fig("old", 300, (128, 140, 168)), fig("man", 300, (128, 140, 168))
+RED_H, GREY_H = heart_icon(70, RED), heart_icon(70, (95, 106, 132))
+MY_T = text_img("Only *old people* get heart attacks", F("ExtraBold", 56))
+MY_L1, MY_L2 = text_img("60+", F("ExtraBold", 44), GREY), text_img("25", F("ExtraBold", 44), GREY)
+MY_STAMP = stamp("MYTH"); MY_LBL = LBL("COMMON BELIEF", (70, 82, 110))
+def draw_myth(o, t):
+    if not (6.40 <= t < 11.30): return
+    fade = 1 - ease((t - 10.85) / 0.45)
+    a, dy = enter(t, 6.5); put(o, MY_LBL, W / 2, 190 + dy, a * fade)
+    a, dy = enter(t, 7.6); put(o, MY_T, W / 2, 290 + dy, a * fade)
+    for x, F_, L_, t_in in [(330, OLD_F, MY_L1, 6.8), (750, YOUNG_F, MY_L2, 7.1)]:
+        a, dy = enter(t, t_in); put(o, F_, x, 560 + dy, a * fade); put(o, L_, x, 755 + dy, a * fade)
+    hb = 1 + 0.08 * max(0, math.sin((t - 9.5) * 7))
+    put(o, GREY_H, 750 - 18 * 300 / 300 + 0, 560 + (175 - 160) , ease((t - 7.1) / 0.5) * fade)
+    put(o, RED_H if t >= 9.45 else GREY_H, 330 - 18, 575, ease((t - 6.8) / 0.5) * fade, hb if t >= 9.45 else 1)
+    if t >= 10.22:                           # "not young" -> the young heart is at risk too
+        u = ease((t - 10.22) / 0.4); put(o, RED_H, 750 - 18, 575, u * fade, 1 + 0.1 * math.sin((t - 10.2) * 8) ** 2)
+        put(o, MY_STAMP, W / 2, 500, ease((t - 10.22) / 0.3) * fade, 1.0 + 0.5 * (1 - ease((t - 10.22) / 0.35)), -10)
+
+# --- 19.60-22.85 age chart (men | women), then only 25-45 stays lit
+AGES = ["70+", "65", "60", "55", "50", "45", "40", "35", "30", "25", "20", "15", "10", "5", "0"]
+VALS = [0.30, 0.24, 0.30, 0.37, 0.45, 0.53, 0.62, 0.70, 0.78, 0.85, 0.91, 0.95, 0.94, 0.90, 0.86]
+HL = {6, 7, 8, 9}                             # bands 25-29 ... 40-44  -> "25 to 45"
+PY_LBL = LBL("ALL AGE GROUPS", (70, 82, 110)); PY_LBL2 = LBL("AGE 25 – 45", (200, 40, 48))
+PY_M, PY_W = fig("man", 120, (86, 150, 230)), fig("woman", 120, (236, 112, 158))
+PY_MT, PY_WT = text_img("MEN", F("ExtraBold", 36), (120, 175, 245)), text_img("WOMEN", F("ExtraBold", 36), (245, 140, 180))
+PY_AGE = [text_img(a_, F("SemiBold", 22), GREY, shadow=False) for a_ in AGES]
+PY_NOTE = text_img("men and women, 25 to 45", F("SemiBold", 36), GREY)
+def draw_pyramid(o, t):
+    if not (19.60 <= t < 22.85): return
+    fade = 1 - ease((t - 22.40) / 0.45); hl = ease((t - 20.35) / 0.6)
+    a, dy = enter(t, 19.62); put(o, PY_LBL, W / 2, 175 + dy, a * fade * (1 - hl)); put(o, PY_LBL2, W / 2, 175, hl * fade)
+    put(o, PY_M, 150, 300, a * fade); put(o, PY_W, 930, 300, a * fade)
+    put(o, PY_MT, 150, 385, a * fade); put(o, PY_WT, 930, 385, a * fade)
+    top, bh, gap, cx, maxw = 325, 27, 4, W / 2, 330
+    for k, (lab, v) in enumerate(zip(AGES, VALS)):
+        y = top + k * (bh + gap); grow = ease((t - 19.70 - (14 - k) * 0.03) / 0.55); w_ = int(maxw * v * grow)
+        dim = 1 - 0.75 * hl if k not in HL else 1.0
+        cm = np.array([86, 150, 230], np.float32); cw = np.array([236, 112, 158], np.float32)
+        if k in HL:
+            cm = cm * (1 - hl) + np.array([255, 90, 90], np.float32) * hl * 0 + cm * hl * 1.15
+            cw = cw * (1 - hl) + cw * hl * 1.15
+        al = fade * dim
+        if w_ > 0:
+            o[y:y + bh, int(cx - 38 - w_):int(cx - 38)] = o[y:y + bh, int(cx - 38 - w_):int(cx - 38)] * (1 - al) + np.minimum(cm, 255) * al
+            o[y:y + bh, int(cx + 38):int(cx + 38 + w_)] = o[y:y + bh, int(cx + 38):int(cx + 38 + w_)] * (1 - al) + np.minimum(cw, 255) * al
+        put(o, PY_AGE[k], cx, y + bh / 2, grow * fade * (dim if k not in HL else 1))
+    if hl > 0:                               # the 25-45 band boxed in red
+        y0 = top + min(HL) * (bh + gap) - 8; y1 = top + (max(HL) + 1) * (bh + gap) + 3
+        lay = np.zeros((H, W, 4), np.float32)
+        cv2.rectangle(lay, (110, y0), (W - 110, y1), (1.0, 0.33, 0.33, 1.0), 5, cv2.LINE_AA)
+        al = lay[..., 3:4] * hl * fade; o[:] = o * (1 - al) + lay[..., :3] * 255 * al
+        a2, dy2 = enter(t, 20.9); put(o, PY_NOTE, W / 2, 838 + dy2, a2 * fade)
+
+# --- 25.15-26.70 PREVENTION, blue, zooming in: that's what they have to do
+PV_PRE = text_img("what they really need", F("SemiBold", 44), GREY)
+PV_WORD = glow_text("PREVENTION", F("Black", 140), BLUE)
+def shield_icon(size=200):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0)); d = ImageDraw.Draw(img); s_ = size / 200
+    d.polygon([(100 * s_, 8 * s_), (180 * s_, 40 * s_), (172 * s_, 120 * s_), (100 * s_, 192 * s_), (28 * s_, 120 * s_), (20 * s_, 40 * s_)], fill=(40, 110, 200, 255))
+    d.polygon(heart_poly(100 * s_, 92 * s_, 2.6 * s_), fill=(255, 255, 255, 255))
+    d.line([(70 * s_, 100 * s_), (92 * s_, 122 * s_), (134 * s_, 76 * s_)], fill=(40, 110, 200, 255), width=int(12 * s_))
+    return np.asarray(img).astype(np.float32) / 255
+PV_SHIELD = shield_icon(190)
+def draw_prevention(o, t):
+    if not (25.15 <= t < 26.70): return
+    fade = 1 - ease((t - 26.40) / 0.30)
+    a, dy = enter(t, 25.20); put(o, PV_PRE, W / 2, 300 + dy, a * fade)
+    u = ease((t - 25.25) / 0.7); put(o, PV_SHIELD, W / 2, 470, u * fade, 0.7 + 0.3 * u)
+    z = 0.55 + 0.45 * ease((t - 25.35) / 0.6) + 0.10 * max(0, t - 25.95)          # zoom in, then keep pushing
+    put(o, PV_WORD, W / 2, 680, ease((t - 25.35) / 0.4) * fade, z)
+
+# --- 30.95-34.60 no pain, no symptoms: icon cards
+def card_img(icon_fn, label):
+    img = Image.new("RGBA", (400, 360), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, 399, 359), 34, fill=(30, 40, 62, 245), outline=(70, 84, 114, 255), width=3)
+    icon_fn(d); d.text((200, 312), label, font=F("ExtraBold", 50), fill=(255, 255, 255, 255), anchor="mm")
+    return np.asarray(img).astype(np.float32) / 255
+def ic_pain(d):                                # a chest with a lightning-bolt of pain
+    d.ellipse((160, 30, 240, 110), fill=(128, 140, 168, 255)); d.rounded_rectangle((100, 118, 300, 262), 50, fill=(128, 140, 168, 255))
+    d.polygon([(210, 130), (168, 196), (198, 196), (182, 250), (236, 176), (206, 176), (226, 130)], fill=(255, 200, 70, 255))
+def ic_symp(d):                                # thermometer + ECG
+    d.rounded_rectangle((120, 40, 160, 210), 20, fill=(200, 206, 220, 255)); d.ellipse((104, 190, 176, 262), fill=(255, 76, 76, 255))
+    d.rectangle((132, 120, 148, 220), fill=(255, 76, 76, 255))
+    d.line([(190, 160), (215, 160), (228, 120), (246, 210), (262, 140), (276, 170), (310, 170)], fill=(255, 76, 76, 255), width=8, joint="curve")
+NP_C, NS_C = card_img(ic_pain, "No pain"), card_img(ic_symp, "No symptoms")
+NX = X_mark(84); NP_LBL = LBL("WHY THEY DON'T CHECK", (70, 82, 110))
+NP_END = text_img("so they *don't know*", F("ExtraBold", 66))
+def draw_nopain(o, t):
+    if not (30.95 <= t < 34.60): return
+    fade = 1 - ease((t - 34.15) / 0.45)
+    a, dy = enter(t, 31.10); put(o, NP_LBL, W / 2, 190 + dy, a * fade)
+    for x, C, t_in in [(310, NP_C, 32.55), (770, NS_C, 33.25)]:
+        a, dy = enter(t, t_in - 0.9); put(o, C, x, 470 + dy, a * fade)
+        if t >= t_in:
+            u = (t - t_in) / 0.45; put(o, NX, x + 165, 310, ease(u * 1.5) * fade, 0.8 + 0.2 * back(u))
+    a, dy = enter(t, 33.85); put(o, NP_END, W / 2, 760 + dy, a * fade)
+
+# --- 66.60-71.00 a risk gauge whose needle can't settle: where do they stand?
+GA_Q = text_img("?", F("Black", 120))
+def draw_gauge(o, t):
+    if not (67.0 <= t < 71.2): return
+    fade = ease((t - 67.0) / 0.6)
+    lay = np.zeros((560, 760, 4), np.float32); cx_, cy_, R = 380, 470, 300
+    segs_ = [((60, 200, 110), 180, 225), ((255, 210, 70), 225, 270), ((255, 120, 70), 270, 315), ((255, 70, 70), 315, 360)]
+    for col, a0, a1 in segs_:
+        cv2.ellipse(lay, (cx_, cy_), (R, R), 0, a0 + 1, a1 - 1, (col[0] / 255, col[1] / 255, col[2] / 255, 1.0), 46, cv2.LINE_AA)
+    ang = math.radians(270 + 70 * math.sin((t - 67) * 1.7) * math.cos((t - 67) * 0.6))
+    tip = (int(cx_ + (R - 60) * math.cos(ang)), int(cy_ + (R - 60) * math.sin(ang)))
+    cv2.line(lay, (cx_, cy_), tip, (1, 1, 1, 1), 10, cv2.LINE_AA); cv2.circle(lay, (cx_, cy_), 22, (1, 1, 1, 1), -1, cv2.LINE_AA)
+    put(o, lay, W / 2, 640, fade); put(o, GA_Q, W / 2, 610 - 120, fade * (0.6 + 0.4 * abs(math.sin((t - 67) * 2))))
 
 # ---------------------------------------------------------------- captions (source seconds)
 CAPS = [
@@ -522,6 +653,7 @@ for ts, fr in source_stream():
     if ts < 6.40:
         news_panel(o, ts, 6.40)
     draw_panel(o, ts); draw_timeline(o, ts); draw_rise(o, ts)
+    draw_myth(o, ts); draw_pyramid(o, ts); draw_prevention(o, ts); draw_nopain(o, ts); draw_gauge(o, ts)
     ci = max([i for i, c in enumerate(CAP_T) if c <= t_out + 1e-6], default=None)
     if ci is not None:
         c0 = CAP_T[ci]; c1 = CAP_T[ci + 1] if ci + 1 < len(CAP_T) else TOTAL
