@@ -10,6 +10,7 @@ Naman's brief:
   - cut: "young" in "one third of the young population", the repeated "one third of the population", "haina", "woh"
   - pass 2: calmer pace (slower entrances, no hard pops), the gap / 25-45 / "no need to check" told with sketches and the
     artery-calcium picture instead of words,
+    pass 5: real photos (Unsplash) carry the explainer, old-style LEARN MORE end;
     pass 4: fewer words, yellow marker highlights on key words, Learn More button on a 4 s end card,
     pass 3: PREVENTION in blue zooming in, an all-ages men/women chart with 25-45 picked out, illustrated myth /
     no-pain cards / risk gauge instead of word panels, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
@@ -18,7 +19,7 @@ Naman's brief:
 import json, math, os, subprocess, wave
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "raw")
@@ -55,7 +56,7 @@ for a, b in PIECES:
     s[:r] *= np.linspace(0, 1, r)[:, None]; s[-r:] *= np.linspace(1, 0, r)[:, None]; segs.append(s)
 mix = np.concatenate(segs)
 END_OUT = None
-_end_out = omap(71.00) + 4.0
+_end_out = omap(71.00) + 5.4
 if len(mix) < int(_end_out * SR): mix = np.concatenate([mix, np.zeros((int(_end_out * SR) - len(mix) + SR // 10, 2), np.float32)])
 wav = os.path.join(TMP, "mix.wav")
 with wave.open(wav, "wb") as wf:
@@ -310,31 +311,42 @@ def cta_button():
     glow = cv2.GaussianBlur(arr[..., 3], (0, 0), 16) * 0.55; out = arr.copy()
     out[..., :3] = arr[..., :3] * arr[..., 3:4] + np.array([0.30, 0.60, 1.0]) * (1 - arr[..., 3:4])
     out[..., 3] = np.maximum(arr[..., 3], glow); return out
-CTA = cta_button()
+def make_cta(text):                           # same pill as oneliner / thanvi
+    d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); f = F("SemiBold", 40); track = 6
+    widths = [d.textlength(ch, font=f) for ch in text]; t_w = sum(widths) + track * (len(text) - 1)
+    pw, ph, pad = int(t_w + 150), 110, 34
+    img = Image.new("RGBA", (pw + 2 * pad, ph + 2 * pad), (0, 0, 0, 0))
+    sh = Image.new("L", img.size, 0); ImageDraw.Draw(sh).rounded_rectangle((pad, pad + 8, pad + pw, pad + ph + 8), ph // 2, fill=110)
+    img.putalpha(sh.filter(ImageFilter.GaussianBlur(14))); dr = ImageDraw.Draw(img)
+    dr.rounded_rectangle((pad, pad, pad + pw, pad + ph), ph // 2, fill=(255, 255, 255, 255))
+    x = pad + (pw - t_w) / 2; asc, desc = f.getmetrics(); y = pad + (ph - (asc + desc)) / 2 + 2
+    for ch, wd in zip(text, widths):
+        dr.text((x, y), ch, font=f, fill=(34, 36, 40, 255)); x += wd + track
+    return np.asarray(img).astype(np.float32) / 255
+CTA_OLD = make_cta("LEARN MORE")
 def end_frame(te):                            # te = seconds into the end card
     z = 1 + 0.045 * ease(te / 3.0); fw = int(W * z); fh = int(fw * END_IMG.shape[0] / END_IMG.shape[1])
     fg = cv2.resize(END_IMG, (fw, fh), interpolation=cv2.INTER_AREA)
     o = END_BG.copy(); y0 = 960 - fh // 2; x0 = (W - fw) // 2
     xa = max(0, x0); sub = fg[:, xa - x0:xa - x0 + min(W, fw)]
     o[y0:y0 + fh, xa:xa + sub.shape[1]] = sub
-    u = (te - 0.9) / 0.6                      # Learn More rises in under the picture, then breathes
-    if u > 0:
-        put(o, CTA, W / 2, 1440 + (1 - ease(u)) * 40, ease(u), 1.0 + 0.03 * math.sin(max(0, te - 1.5) * 3.2))
+    if te > 3.0:                              # then, like the earlier videos: soft blur in + white LEARN MORE pill
+        mb = ease((te - 3.0) / 0.4); o = o * (1 - mb) + cv2.GaussianBlur(o, (0, 0), 26) * 0.55 * mb
+        ca = ease((te - 3.1) / 0.3)
+        if ca > 0: put(o, CTA_OLD, W / 2, H / 2, ca)
     return o
 
 PANELS = []                                # (t0, t1, [elements]); element = (t_in, image, cx, cy, kind)
 def P(t0, t1, *els): PANELS.append((t0, t1, list(els)))
 P(11.30, 15.05,                             # the gap: a sketch, not just a word
   (11.45, LBL("THE GAP", (200, 40, 48)), W / 2, 200, "slide"),
-  (11.90, SK_GAP, W / 2, 470, "fadein"),
-  (13.65, text_img("Heart condition: ^unknown^", F("ExtraBold", 62)), W / 2, 770, "slide"))
+  (13.65, text_img("Heart condition: ^unknown^", F("ExtraBold", 62)), W / 2, 790, "slide"))
 P(15.05, 19.60,                             # condition of their heart: the artery / calcium picture
   (15.10, LBL("HEART CONDITION", (32, 84, 150)), W / 2, 190, "slide"),
   (15.10, None, W / 2, 520, "kb"))
 P(22.85, 26.70,
   (22.95, text_img("^No^ heart check-ups", F("ExtraBold", 66)), W / 2, 220, "slide", 25.15),
-  (23.40, SK_CHECK, W / 2, 500, "fadein", 25.15),
-  (24.40, text_img("\"no need\"", F("ExtraBold", 58), GREY), W / 2, 790, "slide", 25.15))
+  (24.40, text_img("too busy, \"no need\"", F("ExtraBold", 58)), W / 2, 790, "slide", 25.15))
 P(26.70, 30.95,                             # her line, the bubble pointing down at her in the two-shot
   (26.75, box([("\u201cI am young,", F("ExtraBold", 64), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 64), INK)],
               tail=True, tail_x=0.74, tail_to=0.14, tail_len=125), W / 2 + 50, 640, "pop"))
@@ -375,7 +387,7 @@ def draw_panel(o, t):
             if kind == "people":
                 for k in range(3):
                     uk = ease((t - t_in - k * 0.30) / 0.55)
-                    put(o, PERSON_R if k == 2 else PERSON_G, W / 2 + (k - 1) * 150, 465 + (1 - uk) * 30, uk * fade)
+                    put(o, FACES[k], W / 2 + (k - 1) * 225, 450 + (1 - uk) * 30, uk * fade)
                 continue
             a, dy = enter(t, t_in); f2 = fade
             if kind == "slide_until": kind = "slide"
@@ -517,8 +529,8 @@ def draw_pyramid(o, t):
     if not (19.60 <= t < 22.85): return
     fade = 1 - ease((t - 22.40) / 0.45); hl = ease((t - 20.35) / 0.6)
     a, dy = enter(t, 19.62); put(o, PY_LBL, W / 2, 175 + dy, a * fade * (1 - hl)); put(o, PY_LBL2, W / 2, 175, hl * fade)
-    put(o, PY_M, 150, 300, a * fade); put(o, PY_W, 930, 300, a * fade)
-    put(o, PY_MT, 150, 385, a * fade); put(o, PY_WT, 930, 385, a * fade)
+    put(o, PY_M, 150, 285, a * fade); put(o, PY_W, 930, 285, a * fade)
+    put(o, PY_MT, 150, 400, a * fade); put(o, PY_WT, 930, 400, a * fade)
     top, bh, gap, cx, maxw = 325, 27, 4, W / 2, 330
     for k, (lab, v) in enumerate(zip(AGES, VALS)):
         y = top + k * (bh + gap); grow = ease((t - 19.70 - (14 - k) * 0.03) / 0.55); w_ = int(maxw * v * grow)
@@ -597,6 +609,162 @@ def draw_gauge(o, t):
     cv2.line(lay, (cx_, cy_), tip, (1, 1, 1, 1), 10, cv2.LINE_AA); cv2.circle(lay, (cx_, cy_), 22, (1, 1, 1, 1), -1, cv2.LINE_AA)
     put(o, lay, W / 2, 640, fade); put(o, GA_Q, W / 2, 610 - 120, fade * (0.6 + 0.4 * abs(math.sin((t - 67) * 2))))
 
+
+# ================================================================ photo explainers (pass 5: real pictures, few words)
+PH_DIR = os.path.join(RAW, "photos")
+def photo(name): return cv2.cvtColor(cv2.imread(os.path.join(PH_DIR, name + ".jpg")), cv2.COLOR_BGR2RGB).astype(np.float32)
+def cover(img, w, h, fx=0.5, fy=0.5, z=1.0):     # crop to fill w x h around a focus point, z >= 1 zooms in
+    ih, iw = img.shape[:2]; s_ = max(w / iw, h / ih) * z; cw, ch = w / s_, h / s_
+    x0 = min(max(fx * iw - cw / 2, 0), iw - cw); y0 = min(max(fy * ih - ch / 2, 0), ih - ch)
+    M = np.float32([[s_, 0, -x0 * s_], [0, s_, -y0 * s_]])
+    return cv2.warpAffine(img, M, (int(w), int(h)), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT)
+def circle_photo(name, d, fx=0.5, fy=0.4, ring=(255, 255, 255), rw=7):
+    img = cover(photo(name), d, d, fx, fy); pad = 30; S = d + 2 * pad
+    out = np.zeros((S, S, 4), np.float32)
+    sh = np.zeros((S, S), np.float32); cv2.circle(sh, (S // 2, S // 2 + 8), d // 2, 1, -1, cv2.LINE_AA); sh = cv2.GaussianBlur(sh, (0, 0), 10) * 0.55
+    m = np.zeros((S, S), np.float32); cv2.circle(m, (S // 2, S // 2), d // 2, 1, -1, cv2.LINE_AA)
+    out[pad:pad + d, pad:pad + d, :3] = img / 255
+    rg = np.zeros((S, S), np.float32); cv2.circle(rg, (S // 2, S // 2), d // 2 - rw // 2, 1, rw, cv2.LINE_AA)
+    out[..., :3] = out[..., :3] * (1 - rg[..., None]) + np.array(ring, np.float32) / 255 * rg[..., None]
+    out[..., 3] = np.maximum(m, sh); out[..., :3] *= (m[..., None] > 0) | True
+    out[..., :3] = out[..., :3] * m[..., None]        # shadow is black
+    return out
+def red_ring(d, w=10):
+    S = d + 60; L = np.zeros((S, S, 4), np.float32); cv2.circle(L, (S // 2, S // 2), d // 2, (1.0, 0.30, 0.30, 1.0), w, cv2.LINE_AA); return L
+def q_heart(size=120):
+    img = Image.new("RGBA", (size + 20, size + 20), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.polygon(heart_poly(size / 2 + 10, size * 0.47 + 10, size / 36), fill=(235, 55, 60, 255))
+    d.text((size / 2 + 10, size * 0.50 + 10), "?", font=F("Black", int(size * 0.55)), fill=(255, 255, 255, 255), anchor="mm")
+    a = np.asarray(img).astype(np.float32) / 255; g = cv2.GaussianBlur(a[..., 3], (0, 0), 8) * 0.6
+    a[..., :3] *= a[..., 3:4]; a[..., 3] = np.maximum(a[..., 3], g); a[..., :3] = a[..., :3] / np.maximum(a[..., 3:4], 1e-4)
+    return a
+QH, QH_S = q_heart(130), q_heart(84)
+# full top-panel picture: slow push-in, darkened toward the bottom so the words read, soft edge into the video
+FADE_V = np.ones((PANEL_H + 20, 1), np.float32)
+_g = np.linspace(0, 1, PANEL_H + 20)[:, None]
+SHADE = (0.80 - 0.45 * np.clip((_g - 0.45) / 0.55, 0, 1) ** 1.2 - 0.18 * np.clip((0.18 - _g) / 0.18, 0, 1))[..., None]
+EDGE = np.clip((PANEL_H + 20 - np.arange(PANEL_H + 20)) / 90, 0, 1)[:, None, None]
+PH_CACHE = {}
+def full_photo(o, t, name, t0, t1, fx=0.5, fy=0.45, dark=1.0, zoom=0.10):
+    if not (t0 <= t < t1): return
+    if name not in PH_CACHE: PH_CACHE[name] = photo(name)
+    a = ease((t - t0) / 0.6) * (1 - ease((t - (t1 - 0.45)) / 0.45))
+    z = 1.0 + zoom * ease((t - t0) / max(0.1, t1 - t0))
+    img = cover(PH_CACHE[name], W, PANEL_H + 20, fx, fy, z) * SHADE * dark
+    al = EDGE * a; o[:PANEL_H + 20] = o[:PANEL_H + 20] * (1 - al) + img * al
+
+def draw_photos(o, t):                         # drawn first, under every label
+    full_photo(o, t, "young_woman", 11.30, 15.05, 0.5, 0.30)                  # unaware
+    full_photo(o, t, "laptop_steth", 22.85, 25.25, 0.55, 0.55)                # no check-ups: busy, stethoscope ignored
+    full_photo(o, t, "bp_check", 25.15, 26.70, 0.45, 0.45, 0.55, 0.06)        # PREVENTION over a BP check
+    full_photo(o, t, "office_young", 30.95, 34.60, 0.70, 0.40)                # feels fine, at work: no pain, no symptoms
+    full_photo(o, t, "mumbai_gateway", 57.40, 66.60, 0.5, 0.62, 0.80, 0.08)   # young India
+    full_photo(o, t, "women_group", 66.60, 71.40, 0.5, 0.52)                  # their heart health?
+    if 12.55 <= t < 15.05:                     # a "?" heart on her chest
+        u = (t - 12.55) / 0.6; f = 1 - ease((t - 14.6) / 0.45)
+        put(o, QH, W / 2 + 10, 640, ease(u * 1.4) * f, (0.8 + 0.2 * back(u)) * (1 + 0.05 * math.sin((t - 12.5) * 5)))
+    if 67.6 <= t < 71.4:                       # one on each of them
+        f = 1 - ease((t - 70.95) / 0.45)
+        for k, x in enumerate([235, 445, 650, 860]):
+            u = (t - 67.6 - k * 0.25) / 0.55; put(o, QH_S, x, 560, ease(u * 1.4) * f, 0.8 + 0.2 * back(u))
+
+# --- common belief: an old person / a young person
+C_OLD, C_YNG = circle_photo("old_hands", 340, 0.5, 0.45), circle_photo("young_man_laugh", 340, 0.5, 0.42)
+RING_R = red_ring(340)
+def draw_myth(o, t):
+    if not (6.40 <= t < 11.30): return
+    fade = 1 - ease((t - 10.85) / 0.45)
+    a, dy = enter(t, 6.5); put(o, MY_LBL, W / 2, 150 + dy, a * fade)
+    a, dy = enter(t, 7.6); put(o, MY_T, W / 2, 240 + dy, a * fade)
+    for x, C, L_, t_in in [(300, C_OLD, MY_L1, 6.8), (780, C_YNG, MY_L2, 7.1)]:
+        a, dy = enter(t, t_in); put(o, C, x, 520 + dy, a * fade); put(o, L_, x, 735 + dy, a * fade)
+    if t >= 9.45: put(o, RED_H, 300 + 120, 520 + 120, ease((t - 9.45) / 0.4) * fade, 1 + 0.08 * max(0, math.sin((t - 9.5) * 7)))
+    if t >= 10.22:
+        u = ease((t - 10.22) / 0.4)
+        put(o, RING_R, 780, 520, u * fade); put(o, RED_H, 780 + 120, 520 + 120, u * fade, 1 + 0.1 * math.sin((t - 10.2) * 8) ** 2)
+        put(o, MY_STAMP, W / 2, 520, ease((t - 10.22) / 0.3) * fade, 1.0 + 0.5 * (1 - ease((t - 10.22) / 0.35)), -10)
+
+# --- age chart keeps its shape; real faces instead of figures
+PY_M, PY_W = circle_photo("young_man_beard", 150, 0.55, 0.40), circle_photo("young_woman", 150, 0.5, 0.33)
+
+# --- no pain / no symptoms over the photo
+NP_P, NS_P = pill("No pain", F("Black", 64), (24, 30, 46)), pill("No symptoms", F("Black", 64), (24, 30, 46))
+def draw_nopain(o, t):
+    if not (30.95 <= t < 34.60): return
+    fade = 1 - ease((t - 34.15) / 0.45)
+    for y, Pp, t_in in [(250, NP_P, 32.55), (400, NS_P, 33.25)]:
+        a, dy = enter(t, t_in - 0.35); x = 120 + Pp.shape[1] / 2 + 50
+        put(o, Pp, x, y + dy, a * fade)
+        if t >= t_in:
+            u = (t - t_in) / 0.45; put(o, NX, 120, y, ease(u * 1.5) * fade, 0.8 + 0.2 * back(u))
+    a, dy = enter(t, 33.85); put(o, NP_END, W / 2, 790 + dy, a * fade)
+
+def draw_gauge(o, t): return
+def draw_prevention(o, t):
+    if not (25.15 <= t < 26.70): return
+    fade = 1 - ease((t - 26.40) / 0.30)
+    a, dy = enter(t, 25.20); put(o, PV_PRE, W / 2, 230 + dy, a * fade)
+    u = ease((t - 25.25) / 0.7); put(o, PV_SHIELD, W / 2, 430, u * fade, 0.7 + 0.3 * u)
+    z = 0.55 + 0.45 * ease((t - 25.35) / 0.6) + 0.10 * max(0, t - 25.95)
+    put(o, PV_WORD, W / 2, 680, ease((t - 25.35) / 0.4) * fade, z)
+
+# --- 1 in 3: three real young faces, the third ringed red
+FACES = [circle_photo("young_man_beard", 195, 0.55, 0.40), circle_photo("young_woman", 195, 0.5, 0.33),
+         circle_photo("young_man_laugh", 195, 0.5, 0.42, ring=(255, 76, 76), rw=11)]
+
+# --- 25 -> 45 timeline with a face at each end
+C25, C45 = circle_photo("young_man_laugh", 210, 0.5, 0.42), circle_photo("man_45", 210, 0.5, 0.36, ring=(255, 76, 76), rw=9)
+def draw_timeline(o, t):
+    t0, t1 = TL
+    if not (t0 <= t < t1): return
+    fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
+    a, dy = enter(t, 34.70); put(o, TL_T1, W / 2, 160 + dy, a * fade)
+    xa, xb, y = 200, 880, 580
+    u_ax = ease((t - 34.9) / 0.6)
+    if u_ax > 0:
+        x1 = int(xa + (xb - xa) * u_ax)
+        o[y - 3:y + 3, xa:x1] = o[y - 3:y + 3, xa:x1] * (1 - 0.5 * fade) + np.array(GREY, np.float32) * 0.5 * fade
+    u_fill = ease((t - 39.6) / 2.0)
+    if u_fill > 0:
+        x1 = int(xa + (xb - xa) * u_fill)
+        grad = np.linspace(0, 1, xb - xa)[None, :x1 - xa, None]
+        col = np.array([255, 190, 110], np.float32) * (1 - grad) + np.array(RED, np.float32) * grad
+        o[y - 9:y + 9, xa:x1] = o[y - 9:y + 9, xa:x1] * (1 - fade) + col * fade
+        a2, dy2 = enter(t, 40.2); put(o, TL_MID, W / 2, y - 70 + dy2, a2 * fade)
+    for (age_t, x, C, lab, txt) in [(35.30, xb, C45, TL_45L, TL_45T), (39.58, xa, C25, TL_25L, TL_25T)]:
+        if t < age_t: continue
+        u = (t - age_t) / 0.45; al = ease(u * 1.4) * fade
+        put(o, C, x, 380, al, 0.85 + 0.15 * back(u))
+        col = RED if x == xb else (255, 190, 110)
+        dot = np.zeros((60, 60, 4), np.float32); cv2.circle(dot, (30, 30), 24, (*[c / 255 for c in col], 1.0), -1, cv2.LINE_AA)
+        cv2.circle(dot, (30, 30), 10, (1, 1, 1, 1), -1, cv2.LINE_AA)
+        put(o, dot, x, y, al); put(o, lab, x, y + 58, al); put(o, txt, x, y + 108, al)
+    a3, dy3 = enter(t, 42.05); put(o, TL_SUD, W / 2, 810 + dy3, a3 * fade)
+
+# --- young heart attacks over a Mumbai crowd; the line rises on "uncommon"
+def draw_rise(o, t):
+    t0, t1 = RISE
+    if not (t0 <= t < t1): return
+    fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
+    a, dy = enter(t, 57.70); put(o, RISE_1, W / 2, 170 + dy, a * fade)
+    u = ease((t - 63.9) / 1.8)
+    if u <= 0: return
+    xa, xb, yb, yt = 190, 890, 800, 520
+    pts = []
+    for k in range(80):
+        v = k / 79
+        if v > u: break
+        pts.append((xa + (xb - xa) * v, yb - 20 - (yb - yt) * (max(0, v - 0.45) / 0.55) ** 1.8))
+    if len(pts) > 1:
+        lay = np.zeros((H, W, 4), np.float32)
+        cv2.line(lay, (xa, yb), (xb, yb), (0.85, 0.88, 0.95, 0.8), 3, cv2.LINE_AA)
+        for p0, p1 in zip(pts, pts[1:]):
+            v = (p0[0] - xa) / (xb - xa); c = (1.0, 0.30 + 0.4 * (1 - v), 0.30, 1.0) if v > 0.45 else (0.9, 0.92, 0.97, 1.0)
+            cv2.line(lay, (int(p0[0]), int(p0[1])), (int(p1[0]), int(p1[1])), c, 10, cv2.LINE_AA)
+        al = lay[..., 3:4] * fade; o[:] = o * (1 - al) + lay[..., :3] * 255 * al
+    put(o, RISE_L1, 360, yb - 50, ease((t - 64.3) / 0.4) * fade)
+    if u > 0.75: put(o, RISE_L2, xb - 60, yt - 40, ease((u - 0.75) / 0.25) * fade)
+
 # ---------------------------------------------------------------- captions (source seconds)
 CAPS = [
     (0.00, "I really want to understand"), (1.50, "why ^young^ people nowadays"), (3.68, "are facing this problem"),
@@ -668,7 +836,7 @@ enc = None if os.environ.get("PREVIEW") else subprocess.Popen(["ffmpeg", "-v", "
 BG_SH = BG * (1 - VSHADOW[..., None])
 PREVIEW = [float(v) for v in os.environ.get("PREVIEW", "").split(",") if v]
 n = 0
-END_OUT = omap(END_SRC); TOTAL_OUT = END_OUT + 4.0
+END_OUT = omap(END_SRC); TOTAL_OUT = END_OUT + 5.4
 def finish(o, t_out):
     if t_out >= END_OUT:
         a = ease((t_out - END_OUT) / 0.6); o[:] = o * (1 - a) + end_frame(t_out - END_OUT) * a
@@ -687,6 +855,7 @@ for ts, fr in source_stream():
     o[VY - 1:VY, :] = o[VY - 1:VY, :] * 0.6 + 255 * 0.4 * 0.25; o[VY + VH:VY + VH + 1, :] = o[VY + VH:VY + VH + 1, :] * 0.6 + 255 * 0.4 * 0.25
     if ts < 6.40:
         news_panel(o, ts, 6.40)
+    draw_photos(o, ts)
     draw_panel(o, ts); draw_timeline(o, ts); draw_rise(o, ts)
     draw_myth(o, ts); draw_pyramid(o, ts); draw_prevention(o, ts); draw_nopain(o, ts); draw_gauge(o, ts)
     ci = max([i for i, c in enumerate(CAP_T) if c <= t_out + 1e-6], default=None)
