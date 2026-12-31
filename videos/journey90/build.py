@@ -60,7 +60,7 @@ def omap(t):                                 # source -> output time (t inside o
         if t < a: return o
         if t <= b: return o + t - a
     return SPEECH
-CTA_XF, CTA_HOLD = 0.45, 1.6
+CTA_XF, CTA_HOLD = 0.45, 1.2
 TOTAL = SPEECH + CTA_XF + CTA_HOLD
 print("pieces", len(PIECES), "speech", round(SPEECH, 2), "total", round(TOTAL, 2))
 
