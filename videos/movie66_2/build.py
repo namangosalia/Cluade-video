@@ -8,6 +8,9 @@ Naman's brief:
   - the cartoon heart animation (15.7-19.7 s) is replaced by the anatomy heart clip, over "condition of their heart,
     their heart health, their cardiovascular health"
   - cut: "young" in "one third of the young population", the repeated "one third of the population", "haina", "woh"
+  - pass 2: calmer pace (slower entrances, no hard pops), the gap / 25-45 / "no need to check" told with sketches and the
+    artery-calcium picture instead of words, the "mujhe kuch nahi hoga" bubble points at Payal, and the closing
+    "Where does your heart stand?" image holds 3 s at the punch line
 """
 import json, math, os, subprocess, wave
 import cv2
@@ -48,6 +51,9 @@ for a, b in PIECES:
     s = A[int(round(a * SR)):int(round(a * SR)) + int(round((b - a) * SR))].copy()
     s[:r] *= np.linspace(0, 1, r)[:, None]; s[-r:] *= np.linspace(1, 0, r)[:, None]; segs.append(s)
 mix = np.concatenate(segs)
+END_OUT = None
+_end_out = omap(71.00) + 3.0
+if len(mix) < int(_end_out * SR): mix = np.concatenate([mix, np.zeros((int(_end_out * SR) - len(mix) + SR // 10, 2), np.float32)])
 wav = os.path.join(TMP, "mix.wav")
 with wave.open(wav, "wb") as wf:
     wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(SR); wf.writeframes((np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
@@ -64,7 +70,7 @@ WHITE, RED, BLUE, GREY, INK = (255, 255, 255), (255, 76, 76), (86, 172, 255), (1
 def ease(v):
     v = min(max(v, 0.0), 1.0); return v * v * (3 - 2 * v)
 def back(v):                               # ease-out with a little overshoot
-    v = min(max(v, 0.0), 1.0); c = 1.6; return 1 + (c + 1) * (v - 1) ** 3 + c * (v - 1) ** 2
+    v = min(max(v, 0.0), 1.0); c = 0.7; return 1 + (c + 1) * (v - 1) ** 3 + c * (v - 1) ** 2
 def words(text, base=WHITE):               # *red*  _blue_
     out, cur = [], base
     for tok in text.split(" "):
@@ -103,13 +109,13 @@ def pill(text, font, fill, fg=WHITE, padx=26, pady=12):
     sub = base[max(0, y0):y0 + h, max(0, x0):x0 + w]; tt = t[:sub.shape[0], :sub.shape[1]]
     al = tt[..., 3:4]; sub[..., :3] = sub[..., :3] * (1 - al) + tt[..., :3] * al
     return base
-def box(text_lines, fill=(255, 255, 255), radius=34, pad=(48, 34), tail=None):
+def box(text_lines, fill=(255, 255, 255), radius=34, pad=(48, 34), tail=None, tail_x=0.30, tail_to=-0.06, tail_len=46):
     imgs = [text_img(t, f, c, shadow=False) for t, f, c in text_lines]
     w = max(i.shape[1] for i in imgs) - 30 + 2 * pad[0]; h = sum(i.shape[0] - 30 for i in imgs) + 2 * pad[1]
-    th = 46 if tail else 0
+    th = tail_len if tail else 0
     img = Image.new("RGBA", (w, h + th), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     d.rounded_rectangle((0, 0, w - 1, h - 1), radius, fill=fill + (255,))
-    if tail: d.polygon([(w * 0.30, h - 2), (w * 0.30 + 70, h - 2), (w * 0.24, h + th)], fill=fill + (255,))
+    if tail: d.polygon([(w * tail_x, h - 2), (w * tail_x + 70, h - 2), (w * (tail_x + tail_to), h + th)], fill=fill + (255,))
     base = np.asarray(img).astype(np.float32) / 255; y = pad[1] - 15
     for i in imgs:
         x = (w - i.shape[1]) // 2; al = i[..., 3:4]
@@ -128,7 +134,7 @@ def put(o, L, cx, cy, a=1.0, scale=1.0, rot=0.0):
     if xa >= xb or ya >= yb: return
     l = L[ya - y0:yb - y0, xa - x0:xb - x0]; al = l[..., 3:4] * a
     o[ya:yb, xa:xb] = o[ya:yb, xa:xb] * (1 - al) + l[..., :3] * 255 * al
-def enter(t, t0, d=0.35):                  # alpha and upward slide for an element appearing at t0
+def enter(t, t0, d=0.55):                  # alpha and upward slide for an element appearing at t0
     u = ease((t - t0) / d); return u, (1 - u) * 34
 
 # ---------------------------------------------------------------- background
@@ -163,7 +169,7 @@ PANEL_MASK[:150] = np.linspace(0, 1, 150)[:, None] ** 1.5
 PANEL_MASK[-120:] = np.linspace(1, 0, 120)[:, None] ** 1.2
 def news_panel(o, t, t_end):
     cv = np.zeros((PANEL_H, W, 3), np.float32); ca = np.zeros((PANEL_H, W, 1), np.float32)
-    D, gap = 3.2, 0.62
+    D, gap = 4.4, 0.78
     for n, ci in enumerate(ORDER):
         u = (t - (0.05 + n * gap)) / D
         if not (0 <= u <= 1.05): continue
@@ -178,7 +184,7 @@ def news_panel(o, t, t_end):
     al = ca * PANEL_MASK[..., None] * fade
     o[:PANEL_H] = o[:PANEL_H] * (1 - al) + cv * 255 * al / np.maximum(ca, 1e-4) * (ca > 0)
     a, dy = enter(t, 0.1)
-    put(o, NEWS_HDR, W / 2, 150 + dy, a * fade)
+    put(o, NEWS_HDR, W / 2, 150 + dy, a * fade * (1 - ease((t - 1.6) / 0.5)))
 def put_rgba(lay, L, cx, cy, scale, rot):   # composite RGBA onto an RGBA layer (straight alpha)
     h, w = L.shape[:2]; M = cv2.getRotationMatrix2D((w / 2, h / 2), rot, scale)
     c, s = abs(M[0, 0]), abs(M[0, 1]); nw, nh = int(w * c + h * s) + 2, int(w * s + h * c) + 2
@@ -209,6 +215,73 @@ def stamp(text):
     b[5:5 + h, 20:20 + w] = b[5:5 + h, 20:20 + w] * (1 - al) + t * al
     return b
 
+def heart_poly(cx, cy, sc):
+    ts = np.linspace(0, 2 * np.pi, 120)
+    return [(cx + sc * 16 * np.sin(q) ** 3, cy - sc * (13 * np.cos(q) - 5 * np.cos(2 * q) - 2 * np.cos(3 * q) - np.cos(4 * q))) for q in ts]
+def silhouette(d, cx, top, s, fill=None, outline=None, width=6):
+    d.ellipse((cx - 52 * s, top, cx + 52 * s, top + 104 * s), fill=fill, outline=outline, width=width)
+    d.rounded_rectangle((cx - 110 * s, top + 120 * s, cx + 110 * s, top + 330 * s), int(90 * s), fill=fill, outline=outline, width=width)
+def sketch_gap():                            # a person; the heart inside is a question mark
+    img = Image.new("RGBA", (620, 470), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    silhouette(d, 310, 10, 1.25, fill=(38, 50, 76, 255), outline=(150, 165, 195, 255), width=5)
+    hp = heart_poly(310, 285, 4.6); d.polygon(hp, fill=(200, 40, 48, 70)); d.line(hp + [hp[0]], fill=(255, 90, 90, 255), width=6)
+    d.text((310, 290), "?", font=F("Black", 120), fill=(255, 255, 255, 255), anchor="mm")
+    for k, (x, y) in enumerate([(120, 120), (500, 150), (90, 330), (530, 360)]):      # faint question marks around
+        d.text((x, y), "?", font=F("Black", 60 - 8 * (k % 2)), fill=(150, 165, 195, 120), anchor="mm")
+    return np.asarray(img).astype(np.float32) / 255
+def sketch_age():                             # five young people, each heart unknown
+    img = Image.new("RGBA", (980, 330), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    for k in range(5):
+        cx = 98 + k * 196; silhouette(d, cx, 20, 0.80, fill=(70, 84, 114, 255))
+        hp = heart_poly(cx, 205, 2.6); d.polygon(hp, fill=(255, 76, 76, 255))
+        d.text((cx, 208), "?", font=F("Black", 54), fill=(255, 255, 255, 255), anchor="mm")
+    return np.asarray(img).astype(np.float32) / 255
+def sketch_check():                           # a heart check-up report, crossed out
+    img = Image.new("RGBA", (560, 420), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.rounded_rectangle((150, 30, 410, 400), 26, fill=(236, 240, 247, 255)); d.rounded_rectangle((225, 12, 335, 60), 14, fill=(120, 134, 160, 255))
+    hp = heart_poly(280, 150, 3.0); d.polygon(hp, fill=(255, 76, 76, 255))
+    ecg = [(180, 280), (225, 280), (240, 245), (258, 320), (276, 230), (292, 300), (306, 280), (380, 280)]
+    d.line(ecg, fill=(255, 76, 76, 255), width=7, joint="curve")
+    for y in (335, 365): d.rounded_rectangle((185, y, 375, y + 12), 6, fill=(190, 198, 214, 255))
+    d.ellipse((60, 20, 500, 410), outline=(255, 76, 76, 235), width=22); d.line((120, 370, 440, 60), fill=(255, 76, 76, 235), width=22)
+    return np.asarray(img).astype(np.float32) / 255
+SK_GAP, SK_AGE, SK_CHECK = sketch_gap(), sketch_age(), sketch_check()
+HEART_IMG = cv2.cvtColor(cv2.imread(os.path.join(RAW, "heart_calcium.png")), cv2.COLOR_BGR2RGB).astype(np.float32)
+KB_W, KB_H = 1020, int(1020 * 941 / 1672)
+KB_FOCUS = (600, 390)                         # the calcium deposit in the picture
+KB_MASK = np.zeros((KB_H, KB_W), np.float32); cv2.rectangle(KB_MASK, (0, 0), (KB_W - 1, KB_H - 1), 1, -1)
+KB_MASK = cv2.GaussianBlur(cv2.erode(KB_MASK, np.ones((5, 5), np.uint8)), (0, 0), 1.2)[..., None]
+RISK_PILL = pill("where the risk hides", F("Bold", 36), (200, 40, 48))
+def draw_kb(o, t, t_in, t_end, fade):
+    u = ease((t - t_in) / 0.7); z = ease((t - t_in) / max(0.1, t_end - t_in)) * 0.22   # slow push-in on the deposit
+    ih, iw = HEART_IMG.shape[:2]; cw, ch = iw / (1 + z), ih / (1 + z)
+    fx, fy = KB_FOCUS; x0 = min(max(fx - cw * (fx / iw), 0), iw - cw); y0 = min(max(fy - ch * (fy / ih), 0), ih - ch)
+    M = np.float32([[KB_W / cw, 0, -x0 * KB_W / cw], [0, KB_H / ch, -y0 * KB_H / ch]])
+    img = cv2.warpAffine(HEART_IMG, M, (KB_W, KB_H), flags=cv2.INTER_AREA if z < 0.6 else cv2.INTER_LINEAR)
+    cy = 520; y_top = int(cy - KB_H / 2); x_l = (W - KB_W) // 2; al = KB_MASK * u * fade
+    o[y_top:y_top + KB_H, x_l:x_l + KB_W] = o[y_top:y_top + KB_H, x_l:x_l + KB_W] * (1 - al) + img * al
+    rt = (t - 16.60) / 0.6                    # ring around the calcium once he says "their heart"
+    if rt > 0:
+        px, py = x_l + (fx - x0) * KB_W / cw, y_top + (fy - y0) * KB_H / ch
+        ring = np.zeros((260, 260, 4), np.float32); pulse = 1 + 0.06 * math.sin((t - 16.6) * 4)
+        cv2.circle(ring, (130, 130), int(95 * pulse), (1.0, 0.32, 0.32, 1.0), 7, cv2.LINE_AA)
+        put(o, ring, px, py, ease(rt) * fade, 0.8 + 0.2 * ease(rt))
+        put(o, RISK_PILL, px, y_top + KB_H + 46, ease((t - 17.0) / 0.6) * fade)
+# end card: "Where does your heart stand?" for 3 s over the punch line
+END_SRC = 71.00
+END_IMG = cv2.cvtColor(cv2.imread(os.path.join(RAW, "end_where_stand.png")), cv2.COLOR_BGR2RGB).astype(np.float32)
+_cov = cv2.resize(END_IMG, (int(END_IMG.shape[1] * H / END_IMG.shape[0]), H), interpolation=cv2.INTER_AREA)
+_x = (_cov.shape[1] - W) // 2
+END_BG = cv2.GaussianBlur(_cov[:, _x:_x + W], (0, 0), 38) * 0.50
+_sh = np.zeros((H, W), np.float32); _sh[960 - 300:960 + 320, 10:W - 10] = 1; END_BG *= (1 - cv2.GaussianBlur(_sh, (0, 0), 22) * 0.55)[..., None]
+def end_frame(te):                            # te = seconds into the end card
+    z = 1 + 0.045 * ease(te / 3.0); fw = int(W * z); fh = int(fw * END_IMG.shape[0] / END_IMG.shape[1])
+    fg = cv2.resize(END_IMG, (fw, fh), interpolation=cv2.INTER_AREA)
+    o = END_BG.copy(); y0 = 960 - fh // 2; x0 = (W - fw) // 2
+    xa = max(0, x0); sub = fg[:, xa - x0:xa - x0 + min(W, fw)]
+    o[y0:y0 + fh, xa:xa + sub.shape[1]] = sub
+    return o
+
 PANELS = []                                # (t0, t1, [elements]); element = (t_in, image, cx, cy, kind)
 def P(t0, t1, *els): PANELS.append((t0, t1, list(els)))
 P(6.40, 11.30,
@@ -216,30 +289,34 @@ P(6.40, 11.30,
   (7.70, text_img("Only *old people*", FXB), W / 2, 380, "slide"),
   (9.30, text_img("get heart attacks", FXB), W / 2, 470, "slide"),
   (10.22, stamp("MYTH"), W / 2, 640, "stamp"))
-P(11.30, 19.60,
-  (11.45, LBL("THE GAP"), W / 2, 220, "slide"),
-  (13.55, text_img("Young people are", FBD), W / 2, 340, "slide"),
-  (14.25, text_img("*UNAWARE*", F("Black", 120)), W / 2, 460, "pop"),
-  (15.10, text_img("of their heart's condition", FSB, GREY), W / 2, 575, "slide"),
-  (16.70, pill("Heart health ?", F("Bold", 38), (32, 84, 150)), W / 2, 690, "pop"),
-  (18.45, pill("Cardiovascular health ?", F("Bold", 38), (32, 84, 150)), W / 2, 780, "pop"))
+P(11.30, 15.05,                             # the gap: a sketch, not just a word
+  (11.45, LBL("THE GAP", (200, 40, 48)), W / 2, 200, "slide"),
+  (11.90, SK_GAP, W / 2, 470, "fadein"),
+  (13.65, text_img("They don't know the condition", FBD), W / 2, 745, "slide"),
+  (14.00, text_img("of their own heart", FBD), W / 2, 810, "slide"))
+P(15.05, 19.60,                             # condition of their heart: the artery / calcium picture
+  (15.10, LBL("CONDITION OF THEIR HEART", (32, 84, 150)), W / 2, 190, "slide"),
+  (15.10, None, W / 2, 520, "kb"))
 P(19.60, 22.85,
-  (19.62, LBL("AGE GROUP", (70, 82, 110)), W / 2, 260, "slide"),
-  (19.95, text_img("*25 – 45*", F("Black", 190)), W / 2, 460, "pop"),
-  (21.15, text_img("YEARS OLD", F("ExtraBold", 58), GREY, track=6), W / 2, 625, "slide"))
+  (19.62, LBL("AGE GROUP", (70, 82, 110)), W / 2, 200, "slide"),
+  (19.95, text_img("*25 – 45*", F("Black", 150)), W / 2, 335, "pop"),
+  (20.40, SK_AGE, W / 2, 600, "fadein"),
+  (21.30, text_img("don't know where their heart stands", FSB, GREY), W / 2, 800, "slide"))
 P(22.85, 26.45,
-  (22.95, text_img("They don't see the need", FBD), W / 2, 360, "slide"),
-  (24.50, text_img("to sign up for", FSB, GREY), W / 2, 450, "slide"),
-  (25.40, text_img("_PREVENTION_", F("Black", 116)), W / 2, 570, "pop"))
-P(26.45, 30.95,
-  (26.55, box([("\u201cI am young,", F("ExtraBold", 66), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 66), INK)], tail=True), W / 2, 430, "pop"),
-  (27.80, text_img("the usual mindset", FSB, GREY), W / 2, 690, "slide"))
+  (22.95, text_img("They don't feel the need", FBD), W / 2, 220, "slide"),
+  (23.40, SK_CHECK, W / 2, 500, "fadein"),
+  (24.60, text_img("to get their heart checked", FBD), W / 2, 780, "slide"))
+P(26.45, 30.95,                             # her line, the bubble pointing down at her in the two-shot
+  (26.50, text_img("the usual mindset", FSB, GREY), W / 2 + 50, 380, "slide"),
+  (26.55, box([("\u201cI am young,", F("ExtraBold", 64), INK), ("mujhe kuch nahi hoga.\u201d", F("ExtraBold", 64), INK)],
+              tail=True, tail_x=0.74, tail_to=0.14, tail_len=125), W / 2 + 50, 640, "pop"))
 NP, NS = text_img("No pain", F("Black", 96)), text_img("No symptoms", F("Black", 96))
-P(30.95, 34.25,
-  (31.10, LBL("WHY THEY SKIP CHECK-UPS", (70, 82, 110)), W / 2, 260, "slide"),
-  (32.70, NP, 250 + NP.shape[1] / 2, 420, "slide"), (32.70, X_mark(76), 200, 422, "pop"),
-  (33.36, NS, 250 + NS.shape[1] / 2, 560, "slide"), (33.36, X_mark(76), 200, 562, "pop"))
-TL = (34.25, 43.10)                        # the 25 -> 45 timeline, drawn live
+P(30.95, 34.60,
+  (31.10, LBL("WHY THEY DON'T CHECK", (70, 82, 110)), W / 2, 220, "slide"),
+  (32.70, NP, 250 + NP.shape[1] / 2, 380, "slide"), (32.70, X_mark(76), 200, 382, "pop"),
+  (33.36, NS, 250 + NS.shape[1] / 2, 520, "slide"), (33.36, X_mark(76), 200, 522, "pop"),
+  (33.90, text_img("so they *don't know*", F("ExtraBold", 66)), W / 2, 690, "slide"))
+TL = (34.60, 43.10)                        # the 25 -> 45 timeline, drawn live
 P(43.10, 57.40,
   (43.25, text_img("*1 in 3*", F("Black", 170)), W / 2, 270, "pop"),
   (44.20, None, 0, 0, "people"),
@@ -250,8 +327,7 @@ P(43.10, 57.40,
 RISE = (57.40, 66.60)
 P(66.60, DUR,
   (67.40, text_img("Young people don't know", FBD), W / 2, 330, "slide"),
-  (69.80, text_img("their _heart health_", FXB), W / 2, 420, "slide"),
-  (71.00, text_img("Where do they stand?", F("Black", 84)), W / 2, 590, "pop"))
+  (69.80, text_img("their _heart health_", FXB), W / 2, 420, "slide"))
 PERSON_G, PERSON_R = person((96, 110, 140)), person(RED)
 # the 1-in-3 panel: "STEMI patients in India" gives way to "were under 50" at 54.15
 def stat_fix():
@@ -270,13 +346,13 @@ stat_fix()
 def draw_panel(o, t):
     for t0, t1, els in PANELS:
         if not (t0 <= t < t1): continue
-        fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
+        fade = 1 - ease((t - (t1 - 0.45)) / 0.45)
         for e in els:
             t_in, img, cx, cy, kind = e[:5]
             if t < t_in: continue
             if kind == "people":
                 for k in range(3):
-                    uk = ease((t - t_in - k * 0.15) / 0.35)
+                    uk = ease((t - t_in - k * 0.30) / 0.55)
                     put(o, PERSON_R if k == 2 else PERSON_G, W / 2 + (k - 1) * 150, 445 + (1 - uk) * 30, uk * fade)
                 continue
             a, dy = enter(t, t_in); f2 = fade
@@ -284,9 +360,13 @@ def draw_panel(o, t):
                 f2 = fade * (1 - ease((t - e[5]) / 0.2))
                 kind = "slide"
             if kind == "pop":
-                u = (t - t_in) / 0.35; put(o, img, cx, cy, ease(u * 1.5) * f2, 0.6 + 0.4 * back(u))
+                u = (t - t_in) / 0.60; put(o, img, cx, cy, ease(u * 1.4) * f2, 0.82 + 0.18 * back(u))
             elif kind == "stamp":
-                u = (t - t_in) / 0.22; put(o, img, cx, cy, ease(u * 2) * f2, 1.0 + 0.8 * (1 - ease(u)), -8)
+                u = (t - t_in) / 0.35; put(o, img, cx, cy, ease(u * 2) * f2, 1.0 + 0.5 * (1 - ease(u)), -8)
+            elif kind == "kb":
+                draw_kb(o, t, t_in, t1, f2)
+            elif kind == "fadein":
+                put(o, img, cx, cy, ease((t - t_in) / 0.8) * f2)
             else:
                 put(o, img, cx, cy + dy, a * f2)
 
@@ -300,7 +380,7 @@ def draw_timeline(o, t):
     t0, t1 = TL
     if not (t0 <= t < t1): return
     fade = 1 - ease((t - (t1 - 0.30)) / 0.30)
-    a, dy = enter(t, 34.40); put(o, TL_T1, W / 2, 250 + dy, a * fade)
+    a, dy = enter(t, 34.70); put(o, TL_T1, W / 2, 250 + dy, a * fade)
     xa, xb, y = 200, 880, 520
     u_ax = ease((t - 34.9) / 0.6)
     if u_ax > 0:
@@ -422,8 +502,14 @@ enc = None if os.environ.get("PREVIEW") else subprocess.Popen(["ffmpeg", "-v", "
 BG_SH = BG * (1 - VSHADOW[..., None])
 PREVIEW = [float(v) for v in os.environ.get("PREVIEW", "").split(",") if v]
 n = 0
+END_OUT = omap(END_SRC); TOTAL_OUT = END_OUT + 3.0
+def finish(o, t_out):
+    if t_out >= END_OUT:
+        a = ease((t_out - END_OUT) / 0.6); o[:] = o * (1 - a) + end_frame(t_out - END_OUT) * a
+    return o
 for ts, fr in source_stream():
     t_out = n / FPS
+    if t_out >= TOTAL_OUT: break
     if PREVIEW and not any(abs(ts - p) < 0.5 / FPS for p in PREVIEW):
         n += 1; continue
     o = BG_SH.copy()
@@ -441,8 +527,16 @@ for ts, fr in source_stream():
         c0 = CAP_T[ci]; c1 = CAP_T[ci + 1] if ci + 1 < len(CAP_T) else TOTAL
         if t_out < min(c1, c0 + 2.8):
             u = ease((t_out - c0) / 0.10); put(o, CAP_IMGS[ci], W / 2, CAP_Y, 1.0, 0.94 + 0.06 * u)
+    finish(o, t_out)
     if PREVIEW:
         cv2.imwrite(os.path.join(TMP, f"pv_{ts:05.2f}.png"), cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR))
+    else:
+        enc.stdin.write(np.clip(o, 0, 255).astype(np.uint8).tobytes())
+    n += 1
+while n / FPS < TOTAL_OUT - 1e-6:            # the end card runs on past the last frame of the conversation
+    o = end_frame(n / FPS - END_OUT)
+    if PREVIEW:
+        if any(abs(n / FPS - p) < 0.5 / FPS for p in PREVIEW): cv2.imwrite(os.path.join(TMP, f"pv_out{n / FPS:05.2f}.png"), cv2.cvtColor(np.clip(o, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR))
     else:
         enc.stdin.write(np.clip(o, 0, 255).astype(np.uint8).tobytes())
     n += 1
