@@ -1,5 +1,6 @@
 """NAMAN GOSALIA FULL PODCAST 3 -> 90 s vertical awareness short, 1080x1920, 24 fps.
 
+v4: a story - the problem, five awareness questions, how it happens (4 steps), why it stays affordable; no repeats
 v3: ends on the 4 steps over the labs / not-revenue / policy line (chapter 06 dropped to stay under 90 s)
 v2: educative, not sales - biomarkers, cumulative risk, your report, individual not age, the goal, your heart history.
 v1 brief (kept for reference):
@@ -28,14 +29,17 @@ CAP_Y = 1600
 fr_ = lambda t: round(t * FPS) / FPS
 
 # ---------------------------------------------------------------- the cut (source seconds), snapped to quiet + trimmed
-CUT = [(8.24, 9.45), (10.88, 16.40),                           # Payal: 40 plus, every year blood tests, every time the doctor
-       (36.10, 39.20), (42.30, 44.10), (45.45, 51.85),          # 01 biomarkers = blood tests; every body differs; specific tests
-       (98.10, 100.70), (116.55, 124.80),                       # 02 not just a simple range; cumulative burden assessment
-       (128.05, 135.12), (143.60, 154.20),                      # 03 risk zones; preventive measures, not generic
-       (170.60, 175.30), (175.70, 181.70), (188.95, 192.40),     # 04 age-specific? individual. collective
-       (239.05, 245.40),                                         # 05 the goal: bring risk down to low
-       (309.20, 317.60),                                         # close: where you stand, bring risk down, not generic
-       (359.85, 364.70), (366.10, 369.40), (372.95, 377.95), (382.15, 385.95)]   # labs capped, affordable, not revenue, policy
+CUT = [(8.24, 9.45), (10.88, 16.40),                           # 0-1   problem: 40 plus, every year blood tests, the doctor
+       (36.10, 39.20), (42.30, 44.10), (45.45, 51.85),          # 2-4   what are you testing: biomarkers = blood tests, every body differs
+       (170.60, 175.30), (175.70, 181.70),                      # 5-6   age? (Payal) - individual, the risk your body has
+       (98.10, 100.70), (116.55, 121.32),                       # 7-8   is "normal range" enough? cumulative burden
+       (130.80, 135.12), (143.60, 148.45),                      # 9-10  what the report tells you: zones; lifestyle prevention
+       (239.05, 245.40),                                         # 11    the real goal
+       (64.55, 67.00), (73.10, 77.20),                          # 12-13 step 1 blood collection at home
+       (83.80, 88.80),                                           # 14    step 2 clinical assessment
+       (215.05, 219.05), (232.50, 236.45),                      # 15-16 step 3 video consultation
+       (249.55, 254.98),                                         # 17    step 4 digital health record
+       (359.85, 364.70), (372.95, 377.95), (382.15, 385.96)]    # 18-20 why it's affordable: capped prices, not revenue, policy
 raw = subprocess.run(["ffmpeg", "-v", "error", "-i", SRC, "-ac", "2", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True).stdout
 A = np.frombuffer(raw, np.int16).astype(np.float32).reshape(-1, 2) / 32768
 _m = A.mean(1); HOP = SR // 100
@@ -55,12 +59,11 @@ for a, b in CUT:
 OFFS, acc = [], 0.0
 for a, b in PIECES: OFFS.append(acc); acc += b - a
 SPEECH = acc
-def omap(t):                                 # source -> output time (t inside or between pieces)
+def omap(t):                                 # source -> output time (pieces are not in source order)
     for (a, b), o in zip(PIECES, OFFS):
-        if t < a: return o
-        if t <= b: return o + t - a
-    return SPEECH
-CTA_XF, CTA_HOLD = 0.45, 1.2
+        if a - 1e-6 <= t <= b + 1e-6: return o + t - a
+    k = min(range(len(PIECES)), key=lambda k: abs(PIECES[k][0] - t)); return OFFS[k]
+CTA_XF, CTA_HOLD = 0.45, 1.8
 TOTAL = SPEECH + CTA_XF + CTA_HOLD
 print("pieces", len(PIECES), "speech", round(SPEECH, 2), "total", round(TOTAL, 2))
 
@@ -210,7 +213,7 @@ def card(img, w, h, fx=0.5, fy=0.5, z=1.0, radius=34):       # rounded picture c
 IMG = {k: sharpen(load(f)) for k, f in [("blood", "blood_test.webp"), ("assess", "assessment.webp"), ("video", "video_consult.webp"),
                                         ("cardio", "cardiologist.webp")]}
 IMG["record"] = load("health_record.png"); IMG["gen"] = sharpen(load("generating.webp"), 0.4); IMG["cv"] = load("cv_health.png")
-REC_CARD = card(IMG["record"][20:870, 0:985], 860, 462, 0.5, 0.45, 1.0)
+REC_CARD_S = card(IMG["record"][20:870, 0:985], 700, 466, 0.5, 0.45, 1.0)
 CARD_CACHE = {}
 def put_card(o, key, w, h, cx, cy, a, t_rel, dur, fx=0.5, fy=0.5, zoom=0.08):
     if a <= 0.003: return
@@ -264,45 +267,49 @@ def tracker(o, t, a):                         # 1-5 journey tracker along the to
         put(o, TICK[(n, st)], XS[k], y, a, sc)
         put(o, (LAB_ON if st != "todo" else LAB_OFF)[k], XS[k], y + 52, a)
 
-# ---------------------------------------------------------------- the explainer: six short chapters (source seconds)
-SECTIONS = [(PIECES[0][0], PIECES[1][1]), (PIECES[2][0], PIECES[4][1]), (PIECES[5][0], PIECES[6][1]), (PIECES[7][0], PIECES[8][1]),
-            (PIECES[9][0], PIECES[11][1]), (PIECES[12][0], PIECES[12][1]), (PIECES[13][0], PIECES[13][1]), (PIECES[14][0], PIECES[17][1] + 0.01)]
-def sec_alpha(t, i, fin=0.45, fout=0.40):
-    a, b = SECTIONS[i]; oa, ob = omap(a), omap(b); to = omap(t)
-    if not (a <= t <= b + 1e-6): return 0.0, 0.0
-    return ease((to - oa) / fin) * (1 - ease((to - (ob - fout)) / fout)), to - oa
-def since(t, k): return omap(t) - omap(PIECES[k][0]) if t >= PIECES[k][0] else -1.0     # output seconds since piece k began
+# ---------------------------------------------------------------- the story, section by section (output time)
+T_OUT = 0.0
+SECS = [(0, 1), (2, 4), (5, 6), (7, 8), (9, 10), (11, 11), (12, 13), (14, 14), (15, 16), (17, 17), (18, 20)]
+def pend(k): return OFFS[k] + PIECES[k][1] - PIECES[k][0]
+def sec_alpha(i, fin=0.45, fout=0.40):
+    p0, p1 = SECS[i]; oa, ob = OFFS[p0], pend(p1)
+    if not (oa - 1e-6 <= T_OUT < ob + 1e-6): return 0.0, 0.0
+    return ease((T_OUT - oa) / fin) * (1 - ease((T_OUT - (ob - fout)) / fout)), T_OUT - oa
+def since(k): return T_OUT - OFFS[k] if T_OUT >= OFFS[k] - 1e-6 else -1.0
+def span(a_, b_): return OFFS[a_], pend(b_)
 
-KICK = {i: pill(f"{i:02d} · {name}", F("ExtraBold", 30), (32, 84, 160)) for i, name in
-        [(1, "WHAT IS A BIOMARKER?"), (2, "HOW RISK IS ASSESSED"), (3, "WHAT YOUR REPORT SHOWS"), (4, "AGE OR INDIVIDUAL?"),
-         (5, "THE REAL GOAL"), (6, "YOUR HEART HISTORY")]}
 TT = lambda s_, sz=58, col=WHITE: text_img(s_, F("ExtraBold", sz), col)
 def pop(o, L, cx, cy, a, t_rel, t_in, d=0.5):
     if t_rel < t_in: return
     u = (t_rel - t_in) / d; put(o, L, cx, cy + (1 - ease(u)) * 18, a * ease(u * 1.3), 0.9 + 0.1 * back(u))
-def row(o, items, cy, a, t_rel, gap=16):        # items: [(img, t_in)] centred as a row
+def row(o, items, cy, a, gap=16):               # items: [(img, rel_time)] centred as a row
     ws = [i.shape[1] for i, _ in items]; x = W / 2 - (sum(ws) - 20 * (len(ws) - 1) + gap * (len(ws) - 1)) / 2
-    for (L, t_in), w_ in zip(items, ws):
-        pop(o, L, x + w_ / 2, cy, a, t_rel, t_in); x += w_ - 20 + gap
-
-H_EVERY = text_img("Every year:", F("ExtraBold", 54), GREY); H_40 = text_img("*40+*", F("Black", 170))
-H_BT, H_DOC = chip("blood tests", REDP, size=46), chip("doctor visits", REDP, size=46)
-H_Q = text_img("What do these tests ^really tell you?^", F("ExtraBold", 52))
-B_EQ1, B_EQ2, B_EQ3 = TT("Biomarker", 62), text_img("=", F("Black", 70), GREY), TT("a ^blood test^", 58)
-B_C = [chip("Every body is different"), chip("Specific to your biology", BLUEP), chip("Not a whole bunch of tests")]
-A_NOT = text_img("Not just the *\"normal range\"*", F("ExtraBold", 52))
-A_PARTS = [chip("Blood tests", size=36), chip("Exams", size=36), chip("History", size=36)]
-A_PLUS = text_img("+", F("Black", 52), GREY)
-A_TOTAL = pill("= your total heart burden", F("ExtraBold", 40), BLUEP, padx=30, pady=18)
-ZONES = [("Low", (46, 170, 105)), ("Moderate", (232, 196, 40)), ("High", (235, 110, 40)), ("Very high", (220, 40, 48))]
-ZONE_IMG = [pill(z, F("ExtraBold", 34), c, padx=22, pady=14) for z, c in ZONES]
-R_PREV = [chip("Diet", size=36), chip("Exercise", size=36), chip("Sleep", size=36), chip("Next tests", size=36)]
-R_SPEC = text_img("Specific to ^your biology^ — not generic", F("ExtraBold", 46))
-I_AGE = text_img("Age-specific?", F("ExtraBold", 60), GREY); I_IND = text_img("^Individual-specific^", F("Black", 66))
-I_COL = text_img("one picture of your ^cardiovascular health^", F("SemiBold", 40), (220, 228, 240))
+    for (L, tr_), w_ in zip(items, ws):
+        if tr_ >= 0: pop(o, L, x + w_ / 2, cy, a, tr_, 0.0)
+        x += w_ - 20 + gap
 def strike(L):
     o = L.copy(); h, w = o.shape[:2]; cv2.line(o, (14, h // 2 + 4), (w - 14, h // 2 + 4), (1.0, 0.30, 0.30, 1.0), 7, cv2.LINE_AA); return o
-I_AGE_X = strike(I_AGE)
+QPILL = lambda s_, col=(32, 84, 160): pill(s_, F("ExtraBold", 30), col)
+
+# problem
+H_EVERY = text_img("Every year:", F("ExtraBold", 54), GREY); H_40 = text_img("*40+*", F("Black", 170))
+H_BT, H_DOC = chip("blood tests", REDP, size=46), chip("doctor visits", REDP, size=46)
+H_Q = text_img("But what do these tests", F("ExtraBold", 54)); H_Q2 = text_img("^really tell you?^", F("Black", 64))
+# awareness questions
+Q1 = QPILL("WHAT ARE YOU REALLY TESTING?"); Q2 = QPILL("IS IT ABOUT YOUR AGE?"); Q3 = QPILL("IS \"NORMAL RANGE\" ENOUGH?")
+Q4 = QPILL("WHAT YOUR REPORT SHOULD TELL YOU"); Q5 = QPILL("THE REAL GOAL")
+B_EQ1, B_EQ2, B_EQ3 = TT("Biomarker", 62), text_img("=", F("Black", 70), GREY), TT("a ^blood test^", 58)
+B_C = [chip("Every body is different"), chip("Tests for your biology", BLUEP), chip("Not a whole bunch")]
+I_AGE = text_img("Age-specific?", F("ExtraBold", 60), GREY); I_AGE_X = strike(I_AGE)
+I_IND = text_img("^Individual-specific^", F("Black", 66)); I_RISK = chip("The risk your body has", BLUEP, size=42)
+N_RANGE = text_img("Not just the *\"normal range\"*", F("ExtraBold", 52))
+N_PARTS = [chip("Lipids", size=36), chip("Sugar", size=36), chip("BP", size=36), chip("Lifestyle", size=36)]
+N_PLUS = text_img("+", F("Black", 50), GREY)
+N_TOTAL = pill("= your total heart burden", F("ExtraBold", 40), BLUEP, padx=30, pady=18)
+ZONES = [("Low", (46, 170, 105)), ("Moderate", (232, 196, 40)), ("High", (235, 110, 40)), ("Very high", (220, 40, 48))]
+ZONE_IMG = [pill(z, F("ExtraBold", 34), c, padx=22, pady=14) for z, c in ZONES]
+R_PREV_T = text_img("+ how to ^prevent^ it", F("ExtraBold", 50))
+R_PREV = [chip("Diet", size=38), chip("Exercise", size=38), chip("Sleep", size=38)]
 G_T1, G_T2 = TT("Not just", 56, GREY), TT("^where you stand^", 58)
 G_HI = pill("HIGH RISK", F("Black", 46), (200, 40, 48), padx=32, pady=18); G_LO = pill("LOW RISK", F("Black", 46), (46, 170, 105), padx=32, pady=18)
 def arrow_down(h=110):
@@ -311,126 +318,166 @@ def arrow_down(h=110):
     cv2.fillConvexPoly(L, np.array([[12, h - 44], [78, h - 44], [45, h + 6]], np.int32), (1, 1, 1, 1), cv2.LINE_AA)
     return L
 ARROW = arrow_down()
-Y_T = text_img("Your heart history ^travels with you^", F("ExtraBold", 50))
-Y_C = [chip("Past results", size=38), chip("Prescriptions", size=38), chip("Every consult", size=38)]
-Y_N = text_img("the cardiologist sees the ^whole story^", F("SemiBold", 40), (220, 228, 240))
-C_1 = text_img("Know ^where you stand^", F("Black", 72)); C_2 = text_img("then bring your _risk down_", F("ExtraBold", 56))
-C_3 = [chip("Individualized", size=44), chip("Personalized", size=44), chip("Not generic", BLUEP, size=44)]
-
-def draw_panel(o, t):
-    a, tr = sec_alpha(t, 0)                                   # hook
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, H_EVERY, W / 2, 200 + dy, a * a1)
-        pop(o, H_40, W / 2, 350, a, tr, 0.05, 0.6)
-        pop(o, H_BT, W / 2 - 210, 530, a, tr, 2.1); pop(o, H_DOC, W / 2 + 210, 530, a, tr, 4.6)
-        if tr >= 5.4: a2, dy = enter(tr, 5.4); put(o, H_Q, W / 2, 720 + dy, a * a2)
-    a, tr = sec_alpha(t, 1)                                   # 01 biomarker
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK[1], W / 2, 90 + dy, a * a1)
-        put_card(o, "blood", 380, 580, 260, 520, a, tr, 11.0, 0.5, 0.45)
-        pop(o, B_EQ1, 760, 250, a, tr, 0.6); pop(o, B_EQ2, 760, 330, a, tr, 1.3); pop(o, B_EQ3, 760, 410, a, tr, 1.6)
-        for k, (C, tk) in enumerate([(B_C[0], since(t, 3) + 0.0 if since(t, 3) >= 0 else 99), (B_C[1], 0), (B_C[2], 0)]):
-            pass
-        k3, k4 = since(t, 3), since(t, 4)
-        if k3 >= 0: pop(o, B_C[0], 760, 560, a, k3, 0.1)
-        if k4 >= 0: pop(o, B_C[1], 760, 660, a, k4, 0.8); pop(o, B_C[2], 760, 760, a, k4, 3.8)
-    a, tr = sec_alpha(t, 2)                                   # 02 assessment
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK[2], W / 2, 90 + dy, a * a1)
-        put_card(o, "gen", 760, 506, W / 2, 425, a, tr, 10.0, 0.5, 0.5, 0.06)
-        pop(o, A_NOT, W / 2, 735, a * (1 - ease((since(t, 6) - 0.2) / 0.3) if since(t, 6) >= 0 else a), tr, 0.4)
-        k6 = since(t, 6)
-        if k6 >= 0:
-            items = [(A_PARTS[0], 0.9), (A_PLUS, 1.1), (A_PARTS[1], 4.0), (A_PLUS, 4.2), (A_PARTS[2], 5.6)]
-            row(o, items, 735, a, k6, gap=4)
-            pop(o, A_TOTAL, W / 2, 835, a, k6, 1.8)
-    a, tr = sec_alpha(t, 3)                                   # 03 report
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK[3], W / 2, 90 + dy, a * a1)
-        put_card(o, "assess", 700, 436, W / 2, 400, a, tr, 17.0, 0.5, 0.5, 0.05)
-        k8 = since(t, 8)
-        zf = 1 - ease((k8 - 0.0) / 0.3) if k8 >= 0 else 1
-        ws = [i.shape[1] - 20 for i in ZONE_IMG]; tot = sum(ws) + 16 * 3; x = W / 2 - tot / 2
-        for k, (Z, wz) in enumerate(zip(ZONE_IMG, ws)):
-            u = (tr - [3.5, 4.4, 5.1, 5.6][k]) / 0.4
-            put(o, Z, x + wz / 2, 700, a * zf * (0.25 + 0.75 * ease(u * 1.3)), 0.92 + 0.08 * back(u) if u > 0 else 0.92); x += wz + 16
-        if k8 >= 0:
-            row(o, [(R_PREV[0], 0.9), (R_PREV[1], 1.2), (R_PREV[2], 1.5), (R_PREV[3], 1.8)], 700, a, k8)
-            pop(o, R_SPEC, W / 2, 810, a, k8, 5.3)
-    a, tr = sec_alpha(t, 4)                                   # 04 age or individual
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK[4], W / 2, 90 + dy, a * a1)
-        put_card(o, "cv", 880, 495, W / 2, 400, a, tr, 13.0, 0.62, 0.5, 0.08)
-        k10 = since(t, 10)
-        pop(o, I_AGE_X if k10 >= 0.2 else I_AGE, W / 2, 715, a, tr, 0.3)
-        if k10 >= 0: pop(o, I_IND, W / 2, 800, a, k10, 0.1)
-    a, tr = sec_alpha(t, 5)                                   # 05 the goal
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK[5], W / 2, 90 + dy, a * a1)
-        put_card(o, "cardio", 380, 470, 260, 470, a, tr, 6.0, 0.5, 0.4)
-        pop(o, G_T1, 760, 230, a, tr, 0.3); pop(o, G_T2, 760, 300, a, tr, 1.6)
-        pop(o, G_HI, 760, 420, a, tr, 3.6); u = ease((tr - 4.2) / 0.5); put(o, ARROW, 760, 540, a * u, 0.7 + 0.3 * u)
-        pop(o, G_LO, 760, 670, a, tr, 4.7)
-    a, tr = sec_alpha(t, 6)                                   # close
-    if a:
-        pop(o, C_1, W / 2, 330, a, tr, 0.1, 0.6)
-        pop(o, C_2, W / 2, 460, a, tr, 2.1, 0.6)
-        row(o, [(C_3[0], 4.2), (C_3[1], 5.9), (C_3[2], 7.6)], 650, a, tr)
-    a, tr = sec_alpha(t, 7, fout=0.01)                        # finale: the 4 steps, while he explains labs / revenue / policy
-    if a:
-        a1, dy = enter(tr, 0.1); put(o, KICK_HOW, W / 2, 85 + dy, a * a1)
-        for k, (cx, cy) in enumerate([(285, 315), (795, 315), (285, 650), (795, 650)]):
-            t_in = 0.5 + 1.1 * k
-            if tr >= t_in:
-                u = (tr - t_in) / 0.55; put(o, STEP_CARDS[k], cx, cy + (1 - ease(u)) * 24, a * ease(u * 1.3), 0.92 + 0.08 * back(u))
-        for k, L in enumerate(BANNERS):
-            ks = since(t, 14 + k); ke = since(t, 15 + k) if k < 3 else -1
-            if ks < 0 or ke >= 0.25: continue
-            fo = 1 - ease(ke / 0.25) if ke >= 0 else 1
-            a2, dy = enter(ks, 0.15); put(o, L, W / 2, 862 + dy, a * a2 * fo)
-
-KICK_HOW = pill("HOW IT WORKS · 4 STEPS", F("ExtraBold", 30), (32, 84, 160))
+# how it happens
 IMG["video"] = sharpen(load("video_consult.webp"))
+HOW = QPILL("HOW IT HAPPENS", (46, 130, 90)); WHY = QPILL("WHY IT STAYS AFFORDABLE", (46, 130, 90))
+STEP4 = ["Blood collection", "Clinical assessment", "Video consultation", "Digital health account"]
+T4 = {(n, st): tick_img(54, st == "done", st == "active", n) for n in range(1, 5) for st in ("done", "active", "todo")}
+L4_ON = [text_img(s_, F("Bold", 24), WHITE, shadow=False) for s_ in ["Blood test", "Assessment", "Video consult", "Health record"]]
+L4_OFF = [text_img(s_, F("SemiBold", 24), (120, 134, 166), shadow=False) for s_ in ["Blood test", "Assessment", "Video consult", "Health record"]]
+X4 = [165 + k * 250 for k in range(4)]
+STEP_START = [OFFS[12], OFFS[14], OFFS[15], OFFS[17]]
+def tracker4(o, a, y=150):
+    cur = sum(1 for s_ in STEP_START if T_OUT >= s_); alld = T_OUT >= OFFS[18]
+    for k in range(3):
+        x0, x1 = X4[k] + 34, X4[k + 1] - 34
+        o[y - 2:y + 2, x0:x1] = o[y - 2:y + 2, x0:x1] * (1 - 0.6 * a) + np.array([70, 84, 114], np.float32) * 0.6 * a
+        if cur >= k + 2 or alld:
+            u = 1.0 if (cur > k + 2 or alld) else ease((T_OUT - STEP_START[k + 1]) / 0.6); xe = int(x0 + (x1 - x0) * u)
+            o[y - 3:y + 3, x0:xe] = o[y - 3:y + 3, x0:xe] * (1 - a) + np.array([46, 170, 105], np.float32) * a
+    for k in range(4):
+        n = k + 1; st = "done" if (cur > n or alld) else ("active" if cur == n else "todo")
+        sc = 1.0 + 0.18 * ease((T_OUT - STEP_START[k]) / 0.4) if st == "active" else 1.0
+        put(o, T4[(n, st)], X4[k], y, a, sc); put(o, (L4_ON if st != "todo" else L4_OFF)[k], X4[k], y + 50, a)
+STEP_PILL = {n: pill(f"STEP {n}", F("ExtraBold", 30), BLUEP) for n in range(1, 5)}
+S_T = {1: [TT("Blood collection"), TT("^at your home^")], 3: [TT("Video consult"), TT("^with a doctor^")]}
+S_C = {1: [chip("A lab comes to you"), chip("Sample taken at home", BLUEP)], 3: [chip("From your home"), chip("Assess & consult", BLUEP)]}
+S2_T = TT("Clinical assessment", 60); S2_C = chip("Clinical care team · Mumbai", BLUEP)
+S4_T = TT("Digital ^health account^", 60); S4_C = chip("Your heart data, in one place", BLUEP)
+def right_col(o, a, n, tr, chip_times):
+    x = 760
+    a1, dy = enter(tr, 0.15); put(o, STEP_PILL[n], x, 300 + dy, a * a1)
+    for k, L in enumerate(S_T[n]):
+        a2, dy = enter(tr, 0.3 + 0.12 * k); put(o, L, x, 380 + 70 * k + dy, a * a2)
+    for k, tc in enumerate(chip_times):
+        if tc >= 0: pop(o, S_C[n][k], x, 590 + 95 * k, a, tc, 0.0)
+
 def step_card(n, key, title, fx=0.5, fy=0.4, crop=None):
-    cw, chh, ih = 470, 315, 215
+    cw, chh, ih = 470, 300, 205
     src = IMG[key] if crop is None else IMG[key][crop[1]:crop[3], crop[0]:crop[2]]
     pic = card(src, cw, ih, fx, fy, 1.0, radius=26)[36:36 + ih, 36:36 + cw, :3]
-    img = Image.new("RGBA", (cw + 60, chh + 60), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    img = Image.new("RGBA", (cw + 60, chh + 60), (0, 0, 0, 0))
     sh = Image.new("L", img.size, 0); ImageDraw.Draw(sh).rounded_rectangle((30, 40, 30 + cw, 40 + chh), 26, fill=140)
     img.putalpha(sh.filter(ImageFilter.GaussianBlur(14))); d = ImageDraw.Draw(img)
     d.rounded_rectangle((30, 30, 30 + cw, 30 + chh), 26, fill=(26, 36, 60, 255), outline=(70, 90, 130, 255), width=2)
     arr = np.asarray(img).astype(np.float32) / 255
-    m = np.zeros((ih, cw), np.float32); mi = Image.new("L", (cw, ih + 30), 0); ImageDraw.Draw(mi).rounded_rectangle((0, 0, cw - 1, ih + 29), 26, fill=255)
+    mi = Image.new("L", (cw, ih + 30), 0); ImageDraw.Draw(mi).rounded_rectangle((0, 0, cw - 1, ih + 29), 26, fill=255)
     m = (np.asarray(mi).astype(np.float32) / 255)[:ih]
     arr[30:30 + ih, 30:30 + cw, :3] = arr[30:30 + ih, 30:30 + cw, :3] * (1 - m[..., None]) + pic * m[..., None]
-    num = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); dn = ImageDraw.Draw(num); dn.ellipse((0, 0, 63, 63), fill=BLUEP + (255,))
-    dn.text((32, 32), str(n), font=F("Black", 36), fill=(255, 255, 255, 255), anchor="mm"); num = np.asarray(num).astype(np.float32) / 255
-    al = num[..., 3:4]; arr[44:108, 44:108, :3] = arr[44:108, 44:108, :3] * (1 - al) + num[..., :3] * al; arr[44:108, 44:108, 3:4] = np.maximum(arr[44:108, 44:108, 3:4], al)
-    T = text_img(title, F("ExtraBold", 34), shadow=False); th_, tw_ = T.shape[:2]
+    tk = tick_img(60, True, False, n); al = tk[..., 3:4]
+    arr[44:104, 44:104, :3] = arr[44:104, 44:104, :3] * (1 - al) + tk[..., :3] * al; arr[44:104, 44:104, 3:4] = np.maximum(arr[44:104, 44:104, 3:4], al)
+    T = text_img(f"{n}. {title}", F("ExtraBold", 32), shadow=False); th_, tw_ = T.shape[:2]
     y0 = 30 + ih + (chh - ih - th_) // 2 + 2; x0 = 30 + (cw - tw_) // 2; al = T[..., 3:4]
     arr[y0:y0 + th_, x0:x0 + tw_, :3] = arr[y0:y0 + th_, x0:x0 + tw_, :3] * (1 - al) + T[..., :3] * al
     return arr
-STEP_CARDS = [step_card(1, "blood", "Blood collection at home", 0.5, 0.35), step_card(2, "gen", "Clinical assessment", 0.55, 0.45),
-              step_card(3, "video", "Video consult with doctor", 0.6, 0.55), step_card(4, "record", "Digital health account", 0.3, 0.4, (0, 20, 985, 870))]
-BANNERS = [text_img("Lab prices ^capped^ through partnerships", F("ExtraBold", 40)), text_img("^Affordable^ biomarkers for everyone", F("ExtraBold", 40)),
-           text_img("You are ^not our revenue^", F("ExtraBold", 44)), text_img("^Population health^ · for policy makers", F("ExtraBold", 40))]
+STEP_CARDS = [step_card(1, "blood", "Blood collection", 0.5, 0.35), step_card(2, "gen", "Clinical assessment", 0.55, 0.45),
+              step_card(3, "video", "Video consultation", 0.6, 0.55), step_card(4, "record", "Health account", 0.3, 0.4, (0, 20, 985, 870))]
+BANNERS = [text_img("Lab prices ^capped^ through partnerships", F("ExtraBold", 40)),
+           text_img("You are ^not our revenue^", F("ExtraBold", 44)), text_img("Working on ^population health^ · for policy", F("ExtraBold", 40))]
 
-# ---------------------------------------------------------------- captions (source time, text)
-CAPS = [(8.24, "\"40 plus, every year"), (11.55, "there's a problem of ^blood tests^,"), (14.0, "every time you have to go to the *doctor*.\""),
-        (36.10, "There are advanced ^biomarkers^ —"), (37.55, "biomarkers are nothing but ^blood tests^."), (42.30, "Every individual body is ^different^."),
-        (45.45, "For your body, your biology,"), (47.95, "there are ^specific blood tests^ we need —"), (50.20, "not a whole bunch of blood tests."),
-        (98.10, "Assessment is not just a simple ^range^."), (116.55, "It's a ^cumulative burden^ assessment"), (120.30, "for your body,"),
-        (121.30, "with the other examinations collected from you."),
-        (128.05, "Your report shows which ^risk^ you're at:"), (130.85, "_green_ zone, yellow zone, *red zone*,"), (133.85, "very bright *red zone*."),
-        (143.60, "Which ^preventive measures^ you need —"), (145.70, "in lifestyle: diet, exercise."), (148.90, "And it's not generic —"),
-        (150.50, "it's ^specific to your body^, your biology."),
-        (170.60, "\"So it's not age-specific —"), (173.10, "it's ^individual-specific^?\""), (175.70, "Yes, it is very ^individual^."),
-        (177.80, "It's focused on the ^risk your body has^."), (188.95, "It's a ^collective^ view of your cardiovascular health."),
-        (239.05, "The goal isn't just to see where you stand —"), (242.95, "it's to bring your risk down to _low risk_."),
-        (309.20, "You know ^where you stand^ —"), (311.30, "and the goal is to bring your ^risk down^,"), (313.15, "^individualized^, personalized to you."),
-        (316.75, "It is not generic."),
-        (359.85, "We partnered with the labs"), (362.55, "so they ^cannot increase^ this price."), (366.10, "We give ^affordable^ biomarkers to everyone."),
-        (372.95, "You are ^not our revenue^ —"), (375.85, "we're not making money out of you."), (382.15, "We're doing large ^population health^"), (384.20, "for ^policy makers^.")]
+def draw_panel(o, t):
+    a, tr = sec_alpha(0)                                       # the problem
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, H_EVERY, W / 2, 200 + dy, a * a1)
+        pop(o, H_40, W / 2, 350, a, tr, 0.05, 0.6)
+        pop(o, H_BT, W / 2 - 210, 530, a, tr, 2.1); pop(o, H_DOC, W / 2 + 210, 530, a, tr, 4.6)
+        pop(o, H_Q, W / 2, 690, a, tr, 5.3); pop(o, H_Q2, W / 2, 775, a, tr, 5.7)
+    a, tr = sec_alpha(1)                                       # what are you testing
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, Q1, W / 2, 90 + dy, a * a1)
+        put_card(o, "blood", 380, 580, 260, 520, a, tr, 11.0, 0.5, 0.45)
+        pop(o, B_EQ1, 760, 250, a, since(2), 0.6); pop(o, B_EQ2, 760, 330, a, since(2), 1.4); pop(o, B_EQ3, 760, 410, a, since(2), 1.8)
+        pop(o, B_C[0], 760, 560, a, since(3), 0.1); pop(o, B_C[1], 760, 660, a, since(4), 0.8); pop(o, B_C[2], 760, 760, a, since(4), 3.9)
+    a, tr = sec_alpha(2)                                       # is it about age
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, Q2, W / 2, 90 + dy, a * a1)
+        put_card(o, "cv", 880, 495, W / 2, 400, a, tr, 11.0, 0.62, 0.5, 0.08)
+        k6 = since(6)
+        pop(o, I_AGE_X if k6 >= 0.1 else I_AGE, W / 2, 712, a, since(5), 0.4)
+        pop(o, I_IND, W / 2, 795, a * (1 if k6 >= 0 else 0.45), since(5), 2.6)
+        if k6 >= 0: pop(o, I_RISK, W / 2, 870, a, k6, 2.2)
+    a, tr = sec_alpha(3)                                       # normal range enough?
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, Q3, W / 2, 90 + dy, a * a1)
+        put_card(o, "gen", 760, 506, W / 2, 420, a, tr, 8.0, 0.5, 0.5, 0.06)
+        k8 = since(8)
+        if k8 < 0: pop(o, N_RANGE, W / 2, 740, a, since(7), 0.3)
+        else:
+            row(o, [(N_PARTS[0], k8 - 0.6), (N_PLUS, k8 - 0.8), (N_PARTS[1], k8 - 1.0), (N_PLUS, k8 - 1.2), (N_PARTS[2], k8 - 1.4), (N_PLUS, k8 - 1.6), (N_PARTS[3], k8 - 1.8)], 740, a, gap=2)
+            pop(o, N_TOTAL, W / 2, 845, a, k8, 2.6)
+    a, tr = sec_alpha(4)                                       # report
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, Q4, W / 2, 90 + dy, a * a1)
+        put_card(o, "assess", 700, 436, W / 2, 380, a, tr, 9.0, 0.5, 0.5, 0.05)
+        ws = [i.shape[1] - 20 for i in ZONE_IMG]; tot = sum(ws) + 16 * 3; x = W / 2 - tot / 2
+        k9 = since(9)
+        for k, (Z, wz) in enumerate(zip(ZONE_IMG, ws)):
+            u = (k9 - [1.0, 1.9, 2.5, 3.0][k]) / 0.4
+            put(o, Z, x + wz / 2, 675, a * (0.25 + 0.75 * ease(u * 1.3)), 0.92 + 0.08 * back(u) if u > 0 else 0.92); x += wz + 16
+        k10 = since(10)
+        if k10 >= 0:
+            pop(o, R_PREV_T, W / 2, 775, a, k10, 0.2)
+            row(o, [(R_PREV[0], k10 - 3.8), (R_PREV[1], k10 - 4.1), (R_PREV[2], k10 - 4.4)], 860, a)
+    a, tr = sec_alpha(5)                                       # the real goal
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, Q5, W / 2, 90 + dy, a * a1)
+        put_card(o, "cardio", 380, 470, 260, 470, a, tr, 6.0, 0.5, 0.4)
+        pop(o, G_T1, 760, 230, a, tr, 0.3); pop(o, G_T2, 760, 300, a, tr, 1.6)
+        pop(o, G_HI, 760, 420, a, tr, 3.6); u = ease((tr - 4.2) / 0.5); put(o, ARROW, 760, 540, a * u, 0.7 + 0.3 * u)
+        pop(o, G_LO, 760, 670, a, tr, 4.7)
+    # how it happens: tracker across all four steps
+    h0, h1 = OFFS[12], pend(17)
+    if h0 - 0.01 <= T_OUT < h1:
+        ha = ease((T_OUT - h0) / 0.5) * (1 - ease((T_OUT - (h1 - 0.35)) / 0.35))
+        a1, dy = enter(T_OUT - h0, 0.05); put(o, HOW, W / 2, 62 + dy, ha * a1); tracker4(o, ha)
+    a, tr = sec_alpha(6)
+    if a:
+        put_card(o, "blood", 400, 600, 270, 560, a, tr, 6.5, 0.5, 0.45)
+        right_col(o, a, 1, tr, [since(12) - 1.4, since(13) - 0.3])
+    a, tr = sec_alpha(7)
+    if a:
+        a1, dy = enter(tr, 0.15); put(o, STEP_PILL[2], W / 2, 270 + dy, a * a1); put(o, S2_T, W / 2, 340 + dy, a * a1)
+        put_card(o, "gen", 700, 466, W / 2, 610, a, tr, 5.0, 0.5, 0.5, 0.06)
+        pop(o, S2_C, W / 2, 870, a, tr, 3.2)
+    a, tr = sec_alpha(8)
+    if a:
+        put_card(o, "video", 400, 600, 270, 560, a, tr, 8.0, 0.5, 0.5)
+        right_col(o, a, 3, tr, [since(15) - 2.9, since(16) - 0.4])
+    a, tr = sec_alpha(9)
+    if a:
+        a1, dy = enter(tr, 0.15); put(o, STEP_PILL[4], W / 2, 270 + dy, a * a1); put(o, S4_T, W / 2, 340 + dy, a * a1)
+        put(o, REC_CARD_S, W / 2, 610, a, 0.96 + 0.04 * ease(tr / 0.7))
+        pop(o, S4_C, W / 2, 870, a, tr, 3.6)
+    a, tr = sec_alpha(10, fout=0.01)                           # why it stays affordable: the 4 steps recap
+    if a:
+        a1, dy = enter(tr, 0.1); put(o, WHY, W / 2, 85 + dy, a * a1)
+        for k, (cx, cy) in enumerate([(285, 300), (795, 300), (285, 625), (795, 625)]):
+            pop(o, STEP_CARDS[k], cx, cy, a, tr, 0.3 + 0.35 * k, 0.55)
+        for k, L in enumerate(BANNERS):
+            ks = since(18 + k); ke = since(19 + k) if k < 2 else -1
+            if ks < 0 or ke >= 0.25: continue
+            fo = 1 - ease(ke / 0.25) if ke >= 0 else 1
+            a2, dy = enter(ks, 0.15); put(o, L, W / 2, 855 + dy, a * a2 * fo)
+
+# ---------------------------------------------------------------- captions (source time, text) - sorted into output order below
+CAPS = [(8.29, "\"40 plus, every year"), (11.55, "there's a problem of ^blood tests^,"), (14.0, "every time you have to go to the *doctor*.\""),
+        (36.10, "There are advanced ^biomarkers^ —"), (37.55, "biomarkers are nothing but ^blood tests^."), (42.38, "Every individual body is ^different^."),
+        (45.75, "For your body, your biology,"), (47.95, "there are ^specific blood tests^ we need —"), (50.20, "not a whole bunch of them."),
+        (170.75, "\"So it's not ^age-specific^ —"), (173.10, "it's ^individual-specific^?\""),
+        (175.71, "Yes, it is very ^individual^ —"), (177.80, "focused on the ^risk your body has^."),
+        (98.17, "Assessment is not just a simple ^range^."), (116.67, "It's a ^cumulative burden^ assessment"), (120.30, "for your body."),
+        (130.85, "Which zone you're in —"), (131.85, "_green_, yellow, *red*,"), (133.85, "very bright *red zone*."),
+        (144.25, "Which ^preventive measures^ you need"), (145.70, "in lifestyle — diet, exercise."),
+        (239.42, "The goal isn't just to see where you stand —"), (242.95, "it's to bring your risk down to _low risk_."),
+        (64.60, "At your home, you order a ^lab^."), (73.10, "They come to your ^home^"), (75.35, "and take the ^blood^ from you."),
+        (83.85, "When the result comes,"), (85.76, "it goes to ^AnginaX^ —"), (87.14, "a clinical care team in Mumbai."),
+        (215.10, "We provide a ^video consultation^"), (217.95, "at your home."),
+        (232.55, "They assess your ^cardiovascular health^"), (235.05, "and consult with you."),
+        (249.60, "Fourth: an electronic health record —"), (254.25, "your ^digital health record^."),
+        (359.92, "We partnered with the labs"), (362.55, "so they ^cannot increase^ this price."),
+        (372.95, "You are ^not our revenue^ —"), (375.85, "we're not making money out of you."),
+        (382.25, "We're doing large ^population health^"), (384.20, "for ^policy makers^.")]
+CAPS = sorted(CAPS, key=lambda c: omap(c[0]))
 F_CAP = F("ExtraBold", 48)
 CAP_IMGS = [text_img(c, F_CAP, stroke=5) for _, c in CAPS]
 CAP_T = [omap(t) for t, _ in CAPS]
@@ -495,7 +542,7 @@ for ts, fr in source_stream():
     o = BG_SH.copy()
     o[VY:VY + VH] = cv2.resize(fr, (VW, VH), interpolation=cv2.INTER_CUBIC)
     o[VY - 1:VY] = o[VY - 1:VY] * 0.9 + 25; o[VY + VH:VY + VH + 1] = o[VY + VH:VY + VH + 1] * 0.9 + 25
-    draw_panel(o, ts)
+    T_OUT = t_out; draw_panel(o, ts)
     ci = max([i for i, c in enumerate(CAP_T) if c <= t_out + 1e-6], default=None)
     if ci is not None:
         c0 = CAP_T[ci]; c1 = CAP_T[ci + 1] if ci + 1 < len(CAP_T) else SPEECH
