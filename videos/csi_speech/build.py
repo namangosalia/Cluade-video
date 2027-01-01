@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CSI speech - cinematic cut (v3: HD clip 3 added, minimal zoom, closing pull-back; v2: Naman's video only - no audience photo, no text), 1080x1920 @ 50 fps.
+"""CSI speech - cinematic cut (v4: +2 short clips, zoom in on "million", out on "billion", no push-ins; v3: HD clip 3 added, minimal zoom, closing pull-back; v2: Naman's video only - no audience photo, no text), 1080x1920 @ 50 fps.
 
 Opens on the conference layout (19,847,323), pushes into the live speaker video and stays
 speaker-only (framing follows the face, push-ins per shot, gradual close-up for the finale).
@@ -17,9 +17,9 @@ TMP = ".tmp"; os.makedirs(TMP, exist_ok=True); os.makedirs("output", exist_ok=Tr
 OUT = os.environ.get("OUT", "output/csi_speech_cinematic_9x16.mp4")
 W, H, FPS, SR = 1080, 1920, 50, 48000
 IX, IY, IW, IH = 17, 94, 282, 280                 # live speaker video inside the 1280x720 layout (layout units)
-VIDS = ("v1", "v2", "v3")
-FSZ = {"v1": (1280, 720), "v2": (1280, 720), "v3": (1920, 1080)}          # v3 is a full-HD export: sharper speaker
-INSET_PX = {"v1": (17, 94, 1.0), "v2": (17, 94, 1.0), "v3": (26, 140, 422 / 282)}   # pixel origin + scale per video
+VIDS = ("v1", "v2", "v3", "v4", "v5", "v6")
+FSZ = {"v1": (1280, 720), "v2": (1280, 720), "v3": (1920, 1080), "v4": (1920, 1080), "v5": (1280, 720), "v6": (1280, 720)}
+INSET_PX = {v: ((26, 140, 422 / 282) if FSZ[v][0] == 1920 else (17, 94, 1.0)) for v in VIDS}   # pixel origin + scale per video
 ease = lambda u: 0.5 - 0.5 * np.cos(np.pi * min(max(u, 0.0), 1.0))
 
 # ------------------------------------------------------------------ audio + edit list
@@ -40,7 +40,8 @@ def first_on(v, a, b, thr=-46):
 
 # (video, window_a, window_b, lead, tail, hard_a, hard_b)   lead/tail = room kept around speech
 # hard_* = exact cut (words run together there)
-RANGES = [("v1",   0.00,  20.40, 0.00, 0.25, None,   None),    # 19,847,323 ... living with cardiovascular disease
+RANGES = [("v1",   0.00,  12.00, 0.00, 0.25, None,   None),    # 19,847,323 cardiovascular death a year
+          ("v1",  14.00,  20.40, 0.25, 0.25, None,   None),    # 628 million people are living with cardiovascular disease
           ("v1",  28.00,  30.56, 0.00, 0.25, 28.24,  None),    # 40% of healthcare expenditures
           ("v1",  33.80,  38.80, 0.25, 0.25, None,   None),    # that's 2.2 trillion dollars per year
           ("v1",  44.50,  46.55, 0.25, 0.08, None,   None),    # one-third of population
@@ -48,7 +49,10 @@ RANGES = [("v1",   0.00,  20.40, 0.00, 0.25, None,   None),    # 19,847,323 ... 
           ("v1",  55.20,  72.95, 0.25, 0.25, None,   None),    # many had not even reached to age 35 ... something has to change
           ("v1",  96.30, 126.70, 0.25, 0.25, None,   None),    # at the age where people ... national developmental priority
           ("v1", 129.50, 136.30, 0.00, 0.25, 129.80, None),    # India has tremendous opportunity to lead this transformation
+          ("v4",   0.00,   9.60, 0.25, 0.25, None,   None),    # Three deployments: advanced medical science, AI, a global commitment to prevention
           ("v3",   0.20,   9.60, 0.25, 0.25, None,   None),    # If cardiovascular disease develops continuously, why assess it episodically?
+          ("v5",   0.00,  11.60, 0.25, 0.25, None,   None),    # That means in your clinical practice ... actively preserving their health
+          ("v6",   0.00,  15.60, 0.00, 0.25, None,   None),    # Imagine a nation ... district by district, years after years
           ("v2",   1.60,  12.44, 0.25, 0.00, None,   12.44),   # Cardiovascular prevention ... economic importance
           ("v2",  10.80,  11.10, 0.00, 0.00, 10.80,  11.10),   # 0.3 s of his own pause (room tone) -> 0.5 s sentence gap
           ("v2",  13.00,  34.38, 0.25, 0.00, None,   34.38),   # Investment ... let them remember
@@ -86,7 +90,7 @@ for v, wa, wb, lead, tail, ha, hb in RANGES:
 OFFS, acc = [], 0.0
 for v, a, b in PIECES: OFFS.append(acc); acc += b - a
 SPEECH = acc
-END_FREEZE, END_FADE, END_CARD = 0.30, 1.40, 0.3
+END_FREEZE, END_FADE, END_CARD = 1.00, 1.40, 0.3
 TOTAL = SPEECH + END_FREEZE + END_FADE + END_CARD
 NF = int(round(TOTAL * FPS))
 
@@ -136,8 +140,8 @@ CLOSE = [("v1", 63.8, 67.4), ("v1", 71.7, 73.0), ("v1", 121.9, 126.7), ("v2", 23
 MEDC = [("v1", 111.3, 114.2), ("v1", 129.7, 136.0), ("v2", 19.0, 23.2)]
 FINALE_SRC = 24.9                                    # v2 "and finally" -> continuous close-up to the end
 FIN_T0 = omap("v2", FINALE_SRC); FIN_T1 = omap("v2", 43.9)
-OUT_T0 = omap("v2", 44.15); OUT_T1 = OUT_T0 + 2.6     # "Let's together save a billion lives" -> back out to the full conference screen
-ZOOM_T0 = omap("v1", 9.15); ZOOM_T1 = ZOOM_T0 + 2.9   # push from the layout into the speaker
+OUT_T0 = omap("v2", 45.66); OUT_T1 = OUT_T0 + 2.2     # "billion" -> back out to the full conference screen
+ZOOM_T0 = omap("v1", 15.70); ZOOM_T1 = ZOOM_T0 + 2.6   # "628 million" -> push from the layout into the speaker
 SHOT_T = sorted(set([round(o, 3) for o in OFFS])) + [SPEECH]   # every jump = new framing
 PLAN = []
 cyc = [(1.00, 1.02), (1.07, 1.09), (1.03, 1.05), (1.10, 1.12)]
@@ -151,6 +155,7 @@ for j in range(len(SHOT_T) - 1):
     if j and abs(PLAN[j][0] - PLAN[j - 1][0]) < 0.03: PLAN[j] = (PLAN[j][0] + 0.05, PLAN[j][1] + 0.05)
 
 def scale_at(T, k):
+    return 1.0                                       # v4: no push-ins - the speaker is shown at the least possible magnification
     if T >= FIN_T0:
         u = ease((T - FIN_T0) / max(0.1, FIN_T1 - FIN_T0)); return 1.0 + 0.16 * u
     j = max(0, min(len(PLAN) - 1, np.searchsorted(SHOT_T, T + 1e-9) - 1)); s0, s1 = PLAN[j]
@@ -162,7 +167,7 @@ def speaker_rect(T):                                 # (cx, cy, view_h) in full-
     side = max(20.0, min(fx, IW - fx))
     s_edge = IH / min(IH, side / 0.30 * H / W)      # push in a little more if the face would sit near a frame edge
     s_head = IH / max(IH / 1.6, 2.2 * fw)           # never so tight that the head is cropped
-    s = min(max(s, min(s_edge, 1.12)), s_head, 1.2); s = max(1.0, s); vh = IH / s; vw = vh * W / H
+    s = 1.0; vh = IH / s; vw = vh * W / H
     cx = IX + np.clip(fx, vw / 2, IW - vw / 2)
     want = fy + vh * (0.5 - 0.36)                   # face about 36% from the top when pushed in (head room)
     cy = IY + np.clip(want if s > 1.001 else IH / 2, vh / 2, IH - vh / 2)
@@ -296,7 +301,7 @@ def render_speaker(src, T, v):
 def frame(T, get):
     if T >= SPEECH:                                   # finale: freeze last frame, fade to black, end card
         k = len(PIECES) - 1; v, a, b = PIECES[k]
-        img = render_speaker(get(v, int(round(b * FPS)) - 2), min(T, SPEECH - 1 / FPS) + 0.0, v).astype(np.float32)
+        img = render_speaker(get(v, int(round(b * FPS)) - 2), T, v).astype(np.float32)
         fa = ease((T - SPEECH - END_FREEZE) / END_FADE); img *= (1 - fa)
         if False:
             tc = T - (SPEECH + END_FREEZE + END_FADE * 0.6); fo = 1 - ease((T - (TOTAL - 0.8)) / 0.8)
