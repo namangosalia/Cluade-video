@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CSI speech - cinematic cut, 1080x1920 @ 50 fps.
+"""CSI speech - cinematic cut (v2: Naman's video only - no audience photo, no text), 1080x1920 @ 50 fps.
 
 Opens on the conference layout (19,847,323), pushes into the live speaker video and stays
 speaker-only (framing follows the face, push-ins per shot, gradual close-up for the finale).
@@ -81,7 +81,7 @@ for v, wa, wb, lead, tail, ha, hb in RANGES:
 OFFS, acc = [], 0.0
 for v, a, b in PIECES: OFFS.append(acc); acc += b - a
 SPEECH = acc
-END_FREEZE, END_FADE, END_CARD = 0.40, 1.30, 3.6
+END_FREEZE, END_FADE, END_CARD = 0.40, 1.60, 0.5
 TOTAL = SPEECH + END_FREEZE + END_FADE + END_CARD
 NF = int(round(TOTAL * FPS))
 
@@ -166,7 +166,7 @@ AUDI = cv2.imread("raw/audience1.jpg")
 CUTS = [("v1", 60.85, 63.45, (1030, 0, 1.00, 1.06, -18)),   # "I know most of you are familiar with these numbers"
         ("v1", 103.9, 106.2, (330, 0, 1.04, 1.10, 14)),     # "they should be contributing towards the economic growth"
         ("v2", 17.9, 20.4, (620, 0, 1.00, 1.05, 10))]       # "our people require your help. We need to work together"
-CUT_T = [(omap(v, a), omap(v, b), p) for v, a, b, p in CUTS]
+CUT_T = []                                          # v2: speaker only - no audience photo
 def audience(T, t0, t1, p):
     x0, y0, s0, s1, pan = p; u = (T - t0) / (t1 - t0); s = s0 + (s1 - s0) * u
     ch = AUDI.shape[0] / s; cw = ch * W / H; cx = x0 + 879 / 2 + pan * u * 4; cy = AUDI.shape[0] / 2
@@ -228,6 +228,7 @@ LINE_H = {"fig": 150, "fig2": 130, "line": 78, "gold": 80, "stmt": 104, "stmtg":
 def grad_bottom(a):
     g = np.linspace(0, 1, 760) ** 1.6 * 0.62 * a; return g[:, None, None]
 def draw_typo(o, T):
+    return                                          # v2: no on-screen text
     for t0, t1, lines in TYPO_T:
         if not (t0 - 0.01 <= T < t1 + 0.45): continue
         fo = 1 - ease((T - t1) / 0.45) if T > t1 else 1.0
@@ -289,7 +290,7 @@ def frame(T, get):
         k = len(PIECES) - 1; v, a, b = PIECES[k]
         img = render_speaker(get(v, int(round(b * FPS)) - 2), min(T, SPEECH - 1 / FPS) + 0.0).astype(np.float32)
         fa = ease((T - SPEECH - END_FREEZE) / END_FADE); img *= (1 - fa)
-        if T > SPEECH + END_FREEZE + END_FADE * 0.6:
+        if False:
             tc = T - (SPEECH + END_FREEZE + END_FADE * 0.6); fo = 1 - ease((T - (TOTAL - 0.8)) / 0.8)
             blend(img, E_T, W / 2, 820, ease(tc / 0.9) * fo); blend(img, E_NAME, W / 2, 930, ease((tc - 0.4) / 1.0) * fo)
             ln = ease((tc - 0.7) / 1.0) * fo; img[1000:1002, int(W / 2 - 160 * ln):int(W / 2 + 160 * ln)] = np.array(GOLD[::-1], np.float32) * ln
@@ -302,7 +303,7 @@ def frame(T, get):
     img = render_speaker(get(v, int(round(t * FPS))), T).astype(np.float32)
     if T < ZOOM_T1:                                  # film title in the black band while the layout is on screen
         ta = ease(T / 1.2) * (1 - ease((T - ZOOM_T0) / 0.8))
-        blend(img, TITLE, W / 2, 470, ta); blend(img, SUB, W / 2, 1490, ta * 0.9)
+        pass
     draw_typo(img, T)
     return np.clip(img, 0, 255).astype(np.uint8)
 
