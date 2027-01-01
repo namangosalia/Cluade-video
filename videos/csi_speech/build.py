@@ -56,7 +56,8 @@ RANGES = [("v1",   0.00,  12.00, 0.00, 0.25, None,   None),    # 19,847,323 card
           ("v5",   0.00,  11.60, 0.25, 0.25, None,   None),    # That means in your clinical practice ... actively preserving their health
           ("v6",   0.00,   4.08, 0.00, 0.25, None,   None),    # Imagine a nation that's measuring
           ("v6",   9.37,  10.30, 0.25, 0.00, None,   10.30),   # progress of  (full "of")
-          ("v6",  10.70,  15.60, 0.00, 0.25, 10.70,  None),    # health of population, district by district, years after years
+          ("v6",   5.86,   6.34, 0.00, 0.00, 5.86,   6.34),    # health  (clean take from "its health of its population" - the later one runs into "cardiovascular")
+          ("v6",  11.07,  15.60, 0.00, 0.25, 11.07,  None),    # health of population, district by district, years after years
           ("v2",   1.60,  12.44, 0.25, 0.00, None,   12.44),   # Cardiovascular prevention ... economic importance
           ("v2",  10.80,  11.10, 0.00, 0.00, 10.80,  11.10),   # 0.3 s of his own pause (room tone) -> 0.5 s sentence gap
           ("v2",  13.00,  34.38, 0.25, 0.00, None,   34.38),   # Investment ... let them remember
@@ -263,12 +264,15 @@ E_NAME = text_rgba("Naman Gosalia", "name"); E_T = text_rgba("THE MOST ELECTRIFY
 E_S = text_rgba("CSICON 2026", "small")
 
 # ------------------------------------------------------------------ frame sources
-class Reader:                                        # sequential decoder with light temporal denoise
-    def __init__(s, v):
-        s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", f"raw/{v}.mp4", "-vf", "fps=50,hqdn3d=1.2:1.0:3:2.5",
+class Reader:                                        # sequential decoder with light temporal denoise (re-seeks if asked to go back)
+    def __init__(s, v, start=0):
+        s.v = v; s.w, s.h = FSZ[v]; s.f = None
+        s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start / FPS:.3f}", "-i", f"raw/{v}.mp4", "-vf", "fps=50,hqdn3d=1.2:1.0:3:2.5",
                                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE, bufsize=10 ** 8)
-        s.i, s.f = -1, None; s.w, s.h = FSZ[v]
+        s.i = start - 1
     def get(s, i):
+        if i < s.i or i > s.i + 500:
+            s.p.kill(); s.__init__(s.v, i)
         while s.i < i:
             b = s.p.stdout.read(s.w * s.h * 3)
             if len(b) < s.w * s.h * 3: break
