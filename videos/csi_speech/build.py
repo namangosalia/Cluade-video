@@ -141,7 +141,7 @@ MEDC = [("v1", 111.3, 114.2), ("v1", 129.7, 136.0), ("v2", 19.0, 23.2)]
 FINALE_SRC = 24.9                                    # v2 "and finally" -> continuous close-up to the end
 FIN_T0 = omap("v2", FINALE_SRC); FIN_T1 = omap("v2", 43.9)
 OUT_T0 = omap("v2", 45.66); OUT_T1 = OUT_T0 + 2.2     # "billion" -> back out to the full conference screen
-ZOOM_T0 = omap("v1", 15.70); ZOOM_T1 = ZOOM_T0 + 2.6   # "628 million" -> push from the layout into the speaker
+ZOOM_T0 = omap("v1", 1.34); ZOOM_T1 = ZOOM_T0 + 2.6    # "19 million" -> push from the layout into the speaker
 SHOT_T = sorted(set([round(o, 3) for o in OFFS])) + [SPEECH]   # every jump = new framing
 PLAN = []
 cyc = [(1.00, 1.02), (1.07, 1.09), (1.03, 1.05), (1.10, 1.12)]
@@ -321,10 +321,17 @@ def frame(T, get):
     return np.clip(img, 0, 255).astype(np.uint8)
 
 # ------------------------------------------------------------------ audio build
+MUTE = [("v2", 25.00, 25.50, 27.00)]                 # someone says "okay" in the background before "And finally" (room tone from 27.00)
 def build_audio():
     parts = []; ramp = int(0.010 * SR)
     for k, (v, a, b) in enumerate(PIECES):
         x = AUD[v][int(round(a * SR)):int(round(b * SR))].copy()
+        for mv, m0, m1, r0 in MUTE:                  # background voice off-mic -> replace with the room's own tone
+            if mv == v and a < m1 and b > m0:
+                i0, i1 = int(round((max(a, m0) - a) * SR)), int(round((min(b, m1) - a) * SR))
+                tone = AUD[v][int(r0 * SR):int(r0 * SR) + (i1 - i0)].copy(); f = int(0.02 * SR)
+                w = np.ones(i1 - i0, np.float32); w[:f] = np.linspace(0, 1, f); w[-f:] = np.linspace(1, 0, f)
+                x[i0:i1] = x[i0:i1] * (1 - w) + tone * w
         if k == len(PIECES) - 1:                     # fade the last piece (outro music starts right after "thank you")
             fl = int(0.12 * SR); x[-fl:] *= np.linspace(1, 0, fl)
         x[:ramp] *= np.linspace(0, 1, ramp); x[-ramp:] *= np.linspace(1, 0, ramp); parts.append(x)
