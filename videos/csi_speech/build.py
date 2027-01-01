@@ -52,7 +52,7 @@ RANGES = [("v1",   0.00,  20.40, 0.00, 0.25, None,   None),    # 19,847,323 ... 
           ("v2",   1.60,  12.44, 0.25, 0.00, None,   12.44),   # Cardiovascular prevention ... economic importance
           ("v2",  10.80,  11.10, 0.00, 0.00, 10.80,  11.10),   # 0.3 s of his own pause (room tone) -> 0.5 s sentence gap
           ("v2",  13.00,  34.38, 0.25, 0.00, None,   34.38),   # Investment ... let them remember
-          ("v2",  36.46,  47.42, 0.00, 0.00, 36.46,  47.42)]   # 2027 a year where India ... Thank you.  ("2026 or" removed)
+          ("v2",  36.64,  47.42, 0.00, 0.00, 36.64,  47.42)]   # 2027 a year where India ... Thank you.  ("2026 or" removed)
 PIECES = []                                         # (video, src_a, src_b)   on the 20 ms grid
 for v, wa, wb, lead, tail, ha, hb in RANGES:
     try: sa, sb = first_on(v, wa, wb)
