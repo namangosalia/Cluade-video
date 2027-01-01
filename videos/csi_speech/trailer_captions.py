@@ -20,7 +20,8 @@ def vfont(path, size, wght=None):
     return f
 STY = {"white": (vfont("/usr/share/fonts/opentype/inter/Inter-Bold.otf", 60), WHITE, 0),
        "ital": (vfont("fonts/PlayfairDisplay-Italic.ttf", 86, 700), GOLD, 0),
-       "caps": (vfont("fonts/BarlowSemiCondensed-ExtraBold.ttf", 150), GOLD, 2)}
+       "caps": (vfont("fonts/BarlowSemiCondensed-ExtraBold.ttf", 150), GOLD, 2),
+       "hi":   (vfont("fonts/BarlowSemiCondensed-ExtraBold.ttf", 190), (255, 221, 0), 3)}   # the highlight: bright yellow
 
 def word_img(text, sty):
     f, col, tr = STY[sty]; bb = f.getbbox(text); w = int(f.getlength(text) + tr * len(text)) + 60; asc, desc = f.getmetrics()
@@ -32,18 +33,18 @@ def word_img(text, sty):
 # groups: list of lines; a line = (style, [(word, start_time)])     times from the clip's own audio
 G = [(0.18, 2.00, [("caps", [("2027,", 0.18)]), ("white", [("a", 1.24), ("year", 1.48)])]),
      (2.05, 3.66, [("white", [("where", 2.08)]), ("ital", [("India", 2.30), ("changed", 2.76)])]),
-     (3.70, 7.05, [("white", [("the", 3.70), ("way", 4.06), ("world", 4.42), ("prevents", 5.14)]), ("ital", [("heart", 5.80), ("attacks.", 6.34)])]),
+     (3.70, 7.05, [("white", [("the", 3.70), ("way", 4.06), ("world", 4.42), ("prevents", 5.14)]), ("hi", [("HEART", 5.80)]), ("hi", [("ATTACKS.", 6.34)])]),
      (7.28, 9.95, [("white", [("Let's", 7.30), ("together", 7.80)]), ("caps", [("SAVE", 8.14), ("A", 8.86), ("BILLION", 9.04)]), ("ital", [("lives.", 9.26)])]),
      (10.06, 11.40, [("white", [("Thank", 10.08), ("you.", 10.60)])])]
 GAP = 16                                               # space between lines (glyph box to glyph box)
-CY = 1440                                              # caption block centre (lower third, below the face)
+CY = 1150                                              # caption block centre (at his tie, below the face)
 def gbox(sty, text):                                   # glyph top/bottom relative to the draw origin
     f = STY[sty][0]; bb = f.getbbox(text); return bb[1], bb[3]
 LAY = []
 for t0, t1, lines in G:
     rows, tot = [], 0
     for sty, words in lines:
-        txt = " ".join(w for w, _ in words); top, bot = gbox(sty, "Hg" if sty != "caps" else "HB")
+        txt = " ".join(w for w, _ in words); top, bot = gbox(sty, "Hg" if sty not in ("caps", "hi") else "HB")
         if sty == "ital": top, bot = gbox(sty, "Hh")
         imgs = [(word_img(w, sty)[0], ts) for w, ts in words]
         sp = STY[sty][0].getlength(" ") * (0.9 if sty != "caps" else 0.55)
