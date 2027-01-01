@@ -55,8 +55,8 @@ RANGES = [("v1",   0.00,  12.00, 0.00, 0.25, None,   None),    # 19,847,323 card
           ("v3",   0.20,   9.60, 0.25, 0.25, None,   None),    # If cardiovascular disease develops continuously, why assess it episodically?
           ("v5",   0.00,  11.60, 0.25, 0.25, None,   None),    # That means in your clinical practice ... actively preserving their health
           ("v6",   0.00,   4.08, 0.00, 0.25, None,   None),    # Imagine a nation that's measuring
-          ("v6",   9.37,  10.21, 0.25, 0.00, None,   10.21),   # progress of
-          ("v6",  10.72,  15.60, 0.00, 0.25, 10.72,  None),    # health of population, district by district, years after years
+          ("v6",   9.37,  10.30, 0.25, 0.00, None,   10.30),   # progress of  (full "of")
+          ("v6",  10.70,  15.60, 0.00, 0.25, 10.70,  None),    # health of population, district by district, years after years
           ("v2",   1.60,  12.44, 0.25, 0.00, None,   12.44),   # Cardiovascular prevention ... economic importance
           ("v2",  10.80,  11.10, 0.00, 0.00, 10.80,  11.10),   # 0.3 s of his own pause (room tone) -> 0.5 s sentence gap
           ("v2",  13.00,  34.38, 0.25, 0.00, None,   34.38),   # Investment ... let them remember
@@ -379,10 +379,11 @@ if __name__ == "__main__":
         if v not in rd: rd[v] = Reader(v)
         return rd[v].get(i)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                            "-i", f"{TMP}/mix.wav", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "slow", "-crf", "16",
+                            "-ss", os.environ.get("T0", "0"), "-i", f"{TMP}/mix.wav", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "slow", "-crf", "16",
                             "-profile:v", "high", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                             "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", OUT], stdin=subprocess.PIPE)
-    for n in range(NF):
+    n0, n1 = int(float(os.environ.get("T0", 0)) * FPS), int(float(os.environ.get("T1", TOTAL)) * FPS)
+    for n in range(n0, min(n1, NF)):
         enc.stdin.write(frame(n / FPS, get).tobytes())
         if n % 500 == 0: print(f"  {n}/{NF}", flush=True)
     enc.stdin.close(); enc.wait()
