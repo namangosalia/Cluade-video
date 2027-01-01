@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CSI speech - cinematic cut (v2: Naman's video only - no audience photo, no text), 1080x1920 @ 50 fps.
+"""CSI speech - cinematic cut (v3: HD clip 3 added, minimal zoom, closing pull-back; v2: Naman's video only - no audience photo, no text), 1080x1920 @ 50 fps.
 
 Opens on the conference layout (19,847,323), pushes into the live speaker video and stays
 speaker-only (framing follows the face, push-ins per shot, gradual close-up for the finale).
@@ -16,11 +16,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 TMP = ".tmp"; os.makedirs(TMP, exist_ok=True); os.makedirs("output", exist_ok=True)
 OUT = os.environ.get("OUT", "output/csi_speech_cinematic_9x16.mp4")
 W, H, FPS, SR = 1080, 1920, 50, 48000
-IX, IY, IW, IH = 17, 94, 282, 280                 # live speaker video inside the conference layout
+IX, IY, IW, IH = 17, 94, 282, 280                 # live speaker video inside the 1280x720 layout (layout units)
+VIDS = ("v1", "v2", "v3")
+FSZ = {"v1": (1280, 720), "v2": (1280, 720), "v3": (1920, 1080)}          # v3 is a full-HD export: sharper speaker
+INSET_PX = {"v1": (17, 94, 1.0), "v2": (17, 94, 1.0), "v3": (26, 140, 422 / 282)}   # pixel origin + scale per video
 ease = lambda u: 0.5 - 0.5 * np.cos(np.pi * min(max(u, 0.0), 1.0))
 
 # ------------------------------------------------------------------ audio + edit list
-AUD = {v: np.fromfile(f"{TMP}/{v}.f32", np.float32) if os.path.exists(f"{TMP}/{v}.f32") else None for v in ("v1", "v2")}
+AUD = {v: np.fromfile(f"{TMP}/{v}.f32", np.float32) if os.path.exists(f"{TMP}/{v}.f32") else None for v in VIDS}
 for v in AUD:
     if AUD[v] is None:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"raw/{v}.mp4", "-ac", "1", "-ar", str(SR), "-f", "f32le", f"{TMP}/{v}.f32"], check=True)
@@ -41,13 +44,15 @@ RANGES = [("v1",   0.00,  20.40, 0.00, 0.25, None,   None),    # 19,847,323 ... 
           ("v1",  28.00,  30.56, 0.00, 0.25, 28.24,  None),    # 40% of healthcare expenditures
           ("v1",  33.80,  38.80, 0.25, 0.25, None,   None),    # that's 2.2 trillion dollars per year
           ("v1",  44.50,  46.55, 0.25, 0.08, None,   None),    # one-third of population
-          ("v1",  48.60,  50.06, 0.08, 0.00, None,   50.06),   # were below age 50
+          ("v1",  48.60,  50.44, 0.08, 0.00, None,   50.44),   # were below age 50 (full "fifty")
           ("v1",  55.20,  72.95, 0.25, 0.25, None,   None),    # many had not even reached to age 35 ... something has to change
           ("v1",  96.30, 126.70, 0.25, 0.25, None,   None),    # at the age where people ... national developmental priority
-          ("v1", 129.50, 138.10, 0.00, 0.00, 129.80, 138.10),  # India has tremendous opportunity ... going to affect
+          ("v1", 129.50, 136.30, 0.00, 0.25, 129.80, None),    # India has tremendous opportunity to lead this transformation
+          ("v3",   0.20,   9.60, 0.25, 0.25, None,   None),    # If cardiovascular disease develops continuously, why assess it episodically?
           ("v2",   1.60,  12.44, 0.25, 0.00, None,   12.44),   # Cardiovascular prevention ... economic importance
           ("v2",  10.80,  11.10, 0.00, 0.00, 10.80,  11.10),   # 0.3 s of his own pause (room tone) -> 0.5 s sentence gap
-          ("v2",  13.00,  47.42, 0.25, 0.00, None,   47.42)]   # Investment ... Thank you.
+          ("v2",  13.00,  34.38, 0.25, 0.00, None,   34.38),   # Investment ... let them remember
+          ("v2",  36.46,  47.42, 0.00, 0.00, 36.46,  47.42)]   # 2027 a year where India ... Thank you.  ("2026 or" removed)
 PIECES = []                                         # (video, src_a, src_b)   on the 20 ms grid
 for v, wa, wb, lead, tail, ha, hb in RANGES:
     try: sa, sb = first_on(v, wa, wb)
@@ -62,7 +67,7 @@ for v, wa, wb, lead, tail, ha, hb in RANGES:
         if not quiet[i2]:
             j2 = i2
             while j2 < len(quiet) and not quiet[j2]: j2 += 1
-            if j2 - i2 < 20 and r[i2:j2].max() < -36: quiet[i2:j2] = True
+            if j2 - i2 < 20 and r[i2:j2].max() < -40: quiet[i2:j2] = True
             i2 = j2
         else: i2 += 1
     while i < int(b * 100):
@@ -81,7 +86,7 @@ for v, wa, wb, lead, tail, ha, hb in RANGES:
 OFFS, acc = [], 0.0
 for v, a, b in PIECES: OFFS.append(acc); acc += b - a
 SPEECH = acc
-END_FREEZE, END_FADE, END_CARD = 0.40, 1.60, 0.5
+END_FREEZE, END_FADE, END_CARD = 0.30, 1.40, 0.3
 TOTAL = SPEECH + END_FREEZE + END_FADE + END_CARD
 NF = int(round(TOTAL * FPS))
 
@@ -101,13 +106,15 @@ def track(v):                                        # face track sampled at 10 
     fn = f"{TMP}/track50_{v}.npy"
     if os.path.exists(fn): return np.load(fn)
     fc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", f"raw/{v}.mp4", "-vf", f"fps=10,crop={IW}:{IH}:{IX}:{IY}",
+    x0, y0, sv = INSET_PX[v]; cw, ch = int(round(IW * sv)), int(round(IH * sv))
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", f"raw/{v}.mp4", "-vf", f"fps=10,crop={cw}:{ch}:{x0}:{y0}",
                           "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
     rows = []
     while True:
-        b_ = p.stdout.read(IW * IH * 3)
-        if len(b_) < IW * IH * 3: break
-        c = np.frombuffer(b_, np.uint8).reshape(IH, IW, 3); u = cv2.resize(c, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+        b_ = p.stdout.read(cw * ch * 3)
+        if len(b_) < cw * ch * 3: break
+        c = cv2.resize(np.frombuffer(b_, np.uint8).reshape(ch, cw, 3), (IW, IH), interpolation=cv2.INTER_AREA)
+        u = cv2.resize(c, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         g = cv2.equalizeHist(cv2.cvtColor(u, cv2.COLOR_BGR2GRAY))
         fs = [(x / 3 + w / 6, y / 3 + h / 6, w / 3) for x, y, w, h in fc.detectMultiScale(g, 1.08, 5, minSize=(30, 30))]
         fs = [q for q in fs if q[1] < 135]
@@ -121,31 +128,31 @@ def track(v):                                        # face track sampled at 10 
     ker = np.exp(-0.5 * (np.arange(-90, 91) / 32.0) ** 2); ker /= ker.sum()
     for k in range(3): o50[:, k] = np.convolve(np.pad(o50[:, k], 90, mode="edge"), ker, "valid")
     np.save(fn, o50); return o50
-TRK = {v: track(v) for v in ("v1", "v2")}
+TRK = {v: track(v) for v in VIDS}
 
 # ------------------------------------------------------------------ shot plan
 def in_src(v, t, zones): return any(zv == v and a <= t <= b for zv, a, b in zones)
 CLOSE = [("v1", 63.8, 67.4), ("v1", 71.7, 73.0), ("v1", 121.9, 126.7), ("v2", 23.3, 24.6)]
 MEDC = [("v1", 111.3, 114.2), ("v1", 129.7, 136.0), ("v2", 19.0, 23.2)]
 FINALE_SRC = 24.9                                    # v2 "and finally" -> continuous close-up to the end
-FIN_T0 = omap("v2", FINALE_SRC); FIN_T1 = omap("v2", 46.2)
+FIN_T0 = omap("v2", FINALE_SRC); FIN_T1 = omap("v2", 43.9)
+OUT_T0 = omap("v2", 44.15); OUT_T1 = OUT_T0 + 2.6     # "Let's together save a billion lives" -> back out to the full conference screen
 ZOOM_T0 = omap("v1", 9.15); ZOOM_T1 = ZOOM_T0 + 2.9   # push from the layout into the speaker
-_CT = [(omap(v, a), omap(v, b)) for v, a, b in [("v1", 60.85, 63.45), ("v1", 103.9, 106.2), ("v2", 17.9, 20.4)]]
-SHOT_T = sorted(set([round(o, 3) for o in OFFS] + [round(b_, 3) for _, b_ in _CT])) + [SPEECH]   # every jump / return = new framing
+SHOT_T = sorted(set([round(o, 3) for o in OFFS])) + [SPEECH]   # every jump = new framing
 PLAN = []
-cyc = [(1.00, 1.05), (1.18, 1.24), (1.06, 1.11), (1.24, 1.30)]
+cyc = [(1.00, 1.02), (1.07, 1.09), (1.03, 1.05), (1.10, 1.12)]
 def _src_of(T):
     k = max(0, np.searchsorted(OFFS, T + 1e-9) - 1); v, a, b = PIECES[k]; return v, a + T - OFFS[k]
 for j in range(len(SHOT_T) - 1):
     v, t = _src_of(min(SHOT_T[j] + 0.5, SHOT_T[j + 1] - 0.01))
-    if in_src(v, t, CLOSE): PLAN.append((1.36, 1.44))
-    elif in_src(v, t, MEDC): PLAN.append((1.20, 1.27))
+    if in_src(v, t, CLOSE): PLAN.append((1.14, 1.18))
+    elif in_src(v, t, MEDC): PLAN.append((1.10, 1.13))
     else: PLAN.append(cyc[j % 4])
-    if j and abs(PLAN[j][0] - PLAN[j - 1][0]) < 0.05: PLAN[j] = (PLAN[j][0] + 0.09, PLAN[j][1] + 0.09)
+    if j and abs(PLAN[j][0] - PLAN[j - 1][0]) < 0.03: PLAN[j] = (PLAN[j][0] + 0.05, PLAN[j][1] + 0.05)
 
 def scale_at(T, k):
     if T >= FIN_T0:
-        u = ease((T - FIN_T0) / max(0.1, FIN_T1 + 1.0 - FIN_T0)); return 1.02 + 0.50 * u
+        u = ease((T - FIN_T0) / max(0.1, FIN_T1 - FIN_T0)); return 1.0 + 0.16 * u
     j = max(0, min(len(PLAN) - 1, np.searchsorted(SHOT_T, T + 1e-9) - 1)); s0, s1 = PLAN[j]
     u = (T - SHOT_T[j]) / max(0.2, SHOT_T[j + 1] - SHOT_T[j])
     return s0 + (s1 - s0) * u
@@ -155,7 +162,7 @@ def speaker_rect(T):                                 # (cx, cy, view_h) in full-
     side = max(20.0, min(fx, IW - fx))
     s_edge = IH / min(IH, side / 0.30 * H / W)      # push in a little more if the face would sit near a frame edge
     s_head = IH / max(IH / 1.6, 2.2 * fw)           # never so tight that the head is cropped
-    s = min(max(s, min(s_edge, 1.15)), s_head, 1.6); s = max(1.0, s); vh = IH / s; vw = vh * W / H
+    s = min(max(s, min(s_edge, 1.12)), s_head, 1.2); s = max(1.0, s); vh = IH / s; vw = vh * W / H
     cx = IX + np.clip(fx, vw / 2, IW - vw / 2)
     want = fy + vh * (0.5 - 0.36)                   # face about 36% from the top when pushed in (head room)
     cy = IY + np.clip(want if s > 1.001 else IH / 2, vh / 2, IH - vh / 2)
@@ -251,44 +258,45 @@ class Reader:                                        # sequential decoder with l
     def __init__(s, v):
         s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", f"raw/{v}.mp4", "-vf", "fps=50,hqdn3d=1.2:1.0:3:2.5",
                                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE, bufsize=10 ** 8)
-        s.i, s.f = -1, None
+        s.i, s.f = -1, None; s.w, s.h = FSZ[v]
     def get(s, i):
         while s.i < i:
-            b = s.p.stdout.read(1280 * 720 * 3)
-            if len(b) < 1280 * 720 * 3: break
-            s.f = np.frombuffer(b, np.uint8).reshape(720, 1280, 3); s.i += 1
+            b = s.p.stdout.read(s.w * s.h * 3)
+            if len(b) < s.w * s.h * 3: break
+            s.f = np.frombuffer(b, np.uint8).reshape(s.h, s.w, 3); s.i += 1
         return s.f
 class Seeker:                                        # previews: exact single-frame grab
     def __init__(s, v): s.v = v
     def get(s, i):
         b = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{i / FPS:.3f}", "-i", f"raw/{s.v}.mp4", "-frames:v", "1",
                             "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
-        return np.frombuffer(b[:1280 * 720 * 3], np.uint8).reshape(720, 1280, 3)
+        w, h = FSZ[s.v]; return np.frombuffer(b[:w * h * 3], np.uint8).reshape(h, w, 3)
 
 def sharpen(img):
     b = cv2.GaussianBlur(img, (0, 0), 1.6); return cv2.addWeighted(img, 1.32, b, -0.32, 0)
-def render_speaker(src, T):
+def layout_zoom(src, u, cx, cy, vh):               # u=0 full layout letterboxed, u=1 speaker full frame (v1/v2 only)
+    dh = 607.5 * (1920 / 607.5) ** u; rh = 720 * (vh / 720) ** u; rw = rh * W / dh
+    ccx = 640 + (cx - 640) * u; ccy = 360 + (cy - 360) * u
+    sc = dh / rh; oy = (H - dh) / 2
+    M = np.float32([[sc, 0, -(ccx - rw / 2) * sc], [0, sc, oy - (ccy - rh / 2) * sc]])
+    img = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_CONSTANT)
+    if dh < H - 1:
+        m = np.zeros((H, 1), np.float32); m[int(oy):int(oy + dh)] = 1; img = (img * m[..., None]).astype(np.uint8)
+    return sharpen(img) if u > 0.5 else img
+def render_speaker(src, T, v):
     cx, cy, vh = speaker_rect(T); vw = vh * W / H
-    if T < ZOOM_T1:                                  # opening: layout letterboxed -> push into the speaker
-        u = ease((T - ZOOM_T0) / (ZOOM_T1 - ZOOM_T0)) if T > ZOOM_T0 else 0.0
-        dh = 607.5 * (1920 / 607.5) ** u             # display height grows to full frame
-        rh = 720 * (vh / 720) ** u                   # source height shrinks (log-lerp = even zoom)
-        rw = rh * W / dh
-        ccx = 640 + (cx - 640) * u; ccy = 360 + (cy - 360) * u
-        sc = dh / rh; oy = (H - dh) / 2
-        M = np.float32([[sc, 0, -(ccx - rw / 2) * sc], [0, sc, oy - (ccy - rh / 2) * sc]])
-        img = cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_CONSTANT)
-        if dh < H:
-            m = np.zeros((H, 1), np.float32); m[int(oy):int(oy + dh)] = 1; img = (img * m[..., None]).astype(np.uint8)
-        return sharpen(img) if u > 0.5 else img
-    sc = H / vh
-    M = np.float32([[sc, 0, -(cx - vw / 2) * sc], [0, sc, -(cy - vh / 2) * sc]])
+    if T < ZOOM_T1:                                  # opening: layout -> push into the speaker
+        return layout_zoom(src, ease((T - ZOOM_T0) / (ZOOM_T1 - ZOOM_T0)) if T > ZOOM_T0 else 0.0, cx, cy, vh)
+    if T >= OUT_T0 and v == "v2":                    # closing: pull back out to the full conference screen
+        return layout_zoom(src, 1 - ease((T - OUT_T0) / (OUT_T1 - OUT_T0)), cx, cy, vh)
+    x0, y0, sv = INSET_PX[v]; sc = H / vh            # layout units -> this video's pixels
+    M = np.float32([[sc / sv, 0, sc * (IX - x0 / sv - (cx - vw / 2))], [0, sc / sv, sc * (IY - y0 / sv - (cy - vh / 2))]])
     return sharpen(cv2.warpAffine(src, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE))
 
 def frame(T, get):
     if T >= SPEECH:                                   # finale: freeze last frame, fade to black, end card
         k = len(PIECES) - 1; v, a, b = PIECES[k]
-        img = render_speaker(get(v, int(round(b * FPS)) - 2), min(T, SPEECH - 1 / FPS) + 0.0).astype(np.float32)
+        img = render_speaker(get(v, int(round(b * FPS)) - 2), min(T, SPEECH - 1 / FPS) + 0.0, v).astype(np.float32)
         fa = ease((T - SPEECH - END_FREEZE) / END_FADE); img *= (1 - fa)
         if False:
             tc = T - (SPEECH + END_FREEZE + END_FADE * 0.6); fo = 1 - ease((T - (TOTAL - 0.8)) / 0.8)
@@ -300,7 +308,7 @@ def frame(T, get):
         if t0 <= T < t1:
             img = audience(T, t0, t1, p).astype(np.float32); draw_typo(img, T); return np.clip(img, 0, 255).astype(np.uint8)
     k, v, t = src_at(T)
-    img = render_speaker(get(v, int(round(t * FPS))), T).astype(np.float32)
+    img = render_speaker(get(v, int(round(t * FPS))), T, v).astype(np.float32)
     if T < ZOOM_T1:                                  # film title in the black band while the layout is on screen
         ta = ease(T / 1.2) * (1 - ease((T - ZOOM_T0) / 0.8))
         pass
@@ -345,7 +353,7 @@ if __name__ == "__main__":
     print(f"pieces {len(PIECES)} speech {SPEECH:.2f} total {TOTAL:.2f}  zoom {ZOOM_T0:.2f}-{ZOOM_T1:.2f}  finale {FIN_T0:.2f}")
     pv = os.environ.get("PREVIEW")
     if pv:
-        sk = {v: Seeker(v) for v in ("v1", "v2")}
+        sk = {v: Seeker(v) for v in VIDS}
         for T in [float(x) for x in pv.split(",")]:
             cv2.imwrite(f"{TMP}/pv_{T:06.2f}.png", frame(T, lambda v, i: sk[v].get(i)))
         sys.exit()
