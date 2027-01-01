@@ -47,7 +47,9 @@ RANGES = [("v1",   0.00,  12.00, 0.00, 0.25, None,   None),    # 19,847,323 card
           ("v1",  44.50,  46.55, 0.25, 0.08, None,   None),    # one-third of population
           ("v1",  48.60,  50.44, 0.08, 0.00, None,   50.44),   # were below age 50 (full "fifty")
           ("v1",  55.20,  72.95, 0.25, 0.25, None,   None),    # many had not even reached to age 35 ... something has to change
-          ("v1",  96.30, 126.70, 0.25, 0.25, None,   None),    # at the age where people ... national developmental priority
+          ("v1",  96.30, 100.40, 0.25, 0.45, None,   None),    # at the age where people have to build their careers,
+          ("v1", 100.78, 104.12, 0.00, 0.00, 100.78, 104.12),  # [they have to] think about raising families, or
+          ("v1", 104.58, 126.70, 0.00, 0.25, 104.58, None),    # [they should be] contributing towards ... national developmental priority
           ("v1", 129.50, 136.30, 0.00, 0.25, 129.80, None),    # India has tremendous opportunity to lead this transformation
           ("v4",   0.00,   9.60, 0.25, 0.25, None,   None),    # Three deployments: advanced medical science, AI, a global commitment to prevention
           ("v3",   0.20,   9.60, 0.25, 0.25, None,   None),    # If cardiovascular disease develops continuously, why assess it episodically?
