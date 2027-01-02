@@ -91,18 +91,23 @@ SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
 
 # key-word captions: (source, start, end, text) in source time
-CAPS = [(AGE, 2.24, 3.75, "< AGE 50"), (AGE, 5.78, 7.00, "AGE 35"),
-        (SRC, 2.32, 3.38, "FAMILIES"), (SRC, 3.42, 3.96, "BROTHERS"), (SRC, 3.98, 4.62, "SISTERS"),
+CAPS = [(AGE, 2.24, 3.75, "< AGE\n^50"), (AGE, 5.78, 7.00, "AGE\n^35"),
+        (SRC, 2.32, 3.38, "*FAMILIES"), (SRC, 3.42, 3.96, "BROTHERS"), (SRC, 3.98, 4.62, "SISTERS"),
         (SRC, 4.66, 5.02, "FRIENDS"), (SRC, 5.04, 5.40, "COLLEAGUES"), (SRC, 5.42, 6.35, "COMMUNITIES"),
-        (SRC, 12.04, 13.00, "CAREERS"), (SRC, 15.04, 16.25, "FAMILIES"), (SRC, 17.92, 20.10, "ECONOMIC\nGROWTH"),
+        (SRC, 12.04, 13.00, "CAREERS"), (SRC, 15.04, 16.25, "*FAMILIES"), (SRC, 17.92, 20.10, "ECONOMIC\nGROWTH"),
         (SRC, 23.68, 25.95, "WITHOUT\nREALIZING IT"), (SRC, 33.00, 34.25, "EPISODICALLY?"),
-        (SRC, 35.42, 39.20, "TREMENDOUS\nOPPORTUNITY"), (SRC, 41.94, 42.90, "WORK\nTOGETHER"), (SRC, 44.16, 45.45, "OUR FUTURE"),
-        (SRC, 52.38, 53.75, "2027"), (SRC, 60.52, 62.10, "A BILLION\nLIVES")]
+        (SRC, 34.58, 37.40, "*INDIA"), (SRC, 39.60, 41.10, "*OUR PEOPLE"), (SRC, 41.94, 42.90, "WORK\nTOGETHER"), (SRC, 44.16, 45.45, "OUR FUTURE"),
+        (SRC, 52.38, 54.10, "**2027"), (SRC, 60.52, 62.10, "A BILLION\nLIVES")]
 CAP_Y = 0.66                                             # at his tie, below the face
 _capc = {}
 def cap_img(text):
     if text not in _capc:
-        rows = [line_mask(CZ(t_, 98, 600))[0] for t_ in text.split("\n")]
+        def row(t_):   # "*" bold, "^" big bold number, "**" biggest bold; plain = SemiBold
+            if t_.startswith("**"): return line_mask(CZ(t_[2:], 250, 700))[0]
+            if t_.startswith("^"): return line_mask(CZ(t_[1:], 175, 700))[0]
+            if t_.startswith("*"): return line_mask(CZ(t_[1:], 112, 700))[0]
+            return line_mask(CZ(t_, 98, 600))[0]
+        rows = [row(t_) for t_ in text.split("\n")]
         w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) - 14 * (len(rows) - 1), w_), np.float32); y_ = 0
         for r in rows:
             x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] - 14
