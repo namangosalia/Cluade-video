@@ -19,39 +19,52 @@ def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 # ("card", name, dur) | ("black", dur) | ("video", a, b, fade_in, pause, fade_out, audio_until)
 #   video: plays source a..b; then holds the last frame for pause+fade_out while fading to black;
 #   audio_until lets the speech run on under the held/fading frame (else silence after b).
-SEQ = [
-    ("black", 0.25),
-    ("card", "leading", 1.65), ("black", 0.10),
-    ("card", "how", 1.75), ("black", 0.12),
-    ("video", 0.00, 26.03, 0.40, 0.00, 0.35, None),    # ... cardiovascular disease without realizing it.
-    ("black", 0.10),
-    ("card", "heart", 1.60), ("black", 0.10),
-    ("video", 26.03, 34.27, 0.40, 0.30, 0.35, None),   # Something has to change ... assess it episodically?  (brief pause)
-    ("black", 0.10),
-    ("card", "question", 1.75), ("black", 0.10),
-    ("video", 34.27, 61.45, 0.40, 0.00, 1.80, 63.20),  # India has tremendous opportunity ... save a billion lives. Thank you.
-    ("black", 0.45),
-    ("card", "history", 1.75), ("black", 0.15),
-    ("card", "billion", 1.75), ("black", 0.20),
-    ("card", "brand", 2.40),
-    ("black", 0.60),
+SEQ = [   # every message: 2 s in total (words fade up, then slowly grow toward you, then fade back to the speaker)
+    ("card", "leading", 2.0),
+    ("card", "how", 2.0),
+    ("video", 0.00, 26.03, 0.45, 0.00, 0.45, None),    # ... cardiovascular disease without realizing it.
+    ("card", "heart", 2.0),
+    ("video", 26.03, 34.27, 0.45, 0.25, 0.45, None),   # Something has to change ... assess it episodically?  (brief pause)
+    ("card", "question", 2.0),
+    ("video", 34.27, 61.45, 0.45, 0.00, 1.80, 63.20),  # India has tremendous opportunity ... save a billion lives. Thank you.
+    ("black", 0.30),
+    ("card", "history", 2.0),
+    ("card", "billion", 2.0),
+    ("card", "brand", 2.6),
+    ("black", 0.50),
 ]
 DISSOLVE = [6.43, 9.43, 27.27, 39.57, 47.17]          # clip joins inside the edit -> soft dissolve instead of a hard cut
 DISS_D = 0.40
 
-# ------------------------------------------------------------------ camera drift (source time -> zoom)
-BUILD0, BUILD1 = 56.7, 68.8                            # "Ten years after this" ... "heart attacks."
-def zoom_at(s):
-    z = 1.03 + 0.03 * np.sin(2 * np.pi * (s - 4.5) / 19.0)        # slow breathe between 1.00 and 1.06
-    z += 0.055 * smooth((s - BUILD0) / (BUILD1 - BUILD0))          # gradual push-in toward the 2027 line
-    return z
-ANCHOR = (0.5, 0.36)                                   # zoom about his face / upper chest
+# ------------------------------------------------------------------ camera: a distinct move on every shot
+# (start, end, zoom0, zoom1, x0, x1)  x = horizontal offset of the framing centre, fraction of frame width
+SHOTS = [(0.00, 6.43, 1.04, 1.16, 0.000, 0.020),      # push in, drifting right
+         (6.43, 9.43, 1.18, 1.07, -0.020, 0.000),     # pull back
+         (9.43, 26.03, 1.05, 1.21, 0.025, -0.020),    # long slow push in, drifting left
+         (26.03, 27.27, 1.12, 1.17, 0.000, 0.010),
+         (27.27, 34.27, 1.21, 1.06, 0.000, 0.000),    # the question: pull back to reveal
+         (34.27, 39.57, 1.05, 1.15, -0.022, 0.022),   # push in, drifting right
+         (39.57, 47.17, 1.11, 1.17, 0.025, -0.025),   # lateral glide
+         (47.17, 63.50, 1.04, 1.25, 0.000, 0.000)]    # climax: long building push toward his face
+FACE_Y = 0.34                                          # his face/upper chest sits here in the source frame
+def cam_at(s):
+    for s0, s1, z0, z1, x0, x1 in SHOTS:
+        if s0 <= s < s1 or (s1 == SHOTS[-1][1] and s >= s0):
+            u = min(1.0, max(0.0, (s - s0) / (s1 - s0))); e = 0.45 * u + 0.55 * smooth(u)   # steady glide, soft ends
+            return z0 + (z1 - z0) * e, x0 + (x1 - x0) * e
+    return 1.05, 0.0
+_yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
+_r = np.sqrt(((_xx - W / 2) / (W / 2)) ** 2 * 0.9 + ((_yy - H / 2) / (H / 2)) ** 2)
+VIGNETTE = (1 - 0.30 * np.clip(_r / 1.25, 0, 1) ** 2.4)[..., None].astype(np.float32)   # subtle cinema vignette
 
 def camera(fr, s):
-    h, w = fr.shape[:2]; sc = W / w * zoom_at(s)
-    ax, ay = ANCHOR[0] * w, ANCHOR[1] * h
-    M = np.float32([[sc, 0, W * ANCHOR[0] - sc * ax], [0, sc, H * ANCHOR[1] - sc * ay]])
-    return cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+    h, w = fr.shape[:2]; z, xo = cam_at(s); sc = W / w * z
+    px, py = (0.5 + xo) * w, FACE_Y * h                 # source point that lands at the output anchor
+    ox, oy = W * 0.5, H * FACE_Y
+    px = min(max(px, ox / sc), w - (W - ox) / sc); py = min(max(py, oy / sc), h - (H - oy) / sc)   # never show an edge
+    M = np.float32([[sc, 0, ox - sc * px], [0, sc, oy - sc * py]])
+    o = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
+    return (o.astype(np.float32) * VIGNETTE).astype(np.uint8)
 
 # ------------------------------------------------------------------ typography
 def font(path, size, wght=None):
@@ -60,17 +73,17 @@ def font(path, size, wght=None):
     return f
 def CZ(t, sz=120, w=600): return dict(t=t, f=(F_CINZEL, sz, w), tr=round(sz * 0.07))   # Cinzel, slightly wide spacing
 CARDS = {   # lines: (line, reveal start, gap above) -- reveals are quick: each screen lives 1.5-1.75 s
-    "leading": [(CZ("A Man Leading", 118), 0.05, 0), (CZ("the Change", 118), 0.25, 18)],
-    "how": [(CZ("In How the World", 104), 0.05, 0), (CZ("Prevents", 104), 0.22, 16), (CZ("Heart Attacks.", 104), 0.39, 16)],
-    "heart": [(CZ("Every Heart", 128), 0.05, 0), (CZ("Matters.", 128), 0.25, 18)],
-    "question": [(CZ("One Question.", 124), 0.05, 0),
-                 (CZ("Challenging Decades of", 74), 0.35, 40), (CZ("Conventional Thinking.", 74), 0.50, 12)],
-    "history": [(CZ("HISTORY IS OURS", 112, 700), 0.05, 0), (CZ("TO CHANGE.", 112, 700), 0.25, 20)],
-    "billion": [(CZ("LET'S SAVE A", 118, 700), 0.05, 0), (CZ("BILLION LIVES.", 118, 700), 0.25, 20)],
-    "brand": [(CZ("AnginaX", 150, 700), 0.15, 0)],
+    "leading": [(CZ("A Man Leading", 118), 0.0, 0), (CZ("the Change", 118), 0.0, 18)],
+    "how": [(CZ("In How the World", 104), 0.0, 0), (CZ("Prevents", 104), 0.0, 16), (CZ("Heart Attacks.", 104), 0.0, 16)],
+    "heart": [(CZ("Every Heart", 128), 0.0, 0), (CZ("Matters.", 128), 0.0, 18)],
+    "question": [(CZ("One Question.", 124), 0.0, 0),
+                 (CZ("Challenging Decades of", 74), 0.0, 40), (CZ("Conventional Thinking.", 74), 0.0, 12)],
+    "history": [(CZ("HISTORY IS OURS", 112, 700), 0.0, 0), (CZ("TO CHANGE.", 112, 700), 0.0, 20)],
+    "billion": [(CZ("LET'S SAVE A", 118, 700), 0.0, 0), (CZ("BILLION LIVES.", 118, 700), 0.0, 20)],
+    "brand": [(CZ("AnginaX", 150, 700), 0.0, 0)],
 }
-SLOW = {"brand": 0.9}
-FADE_IN, FADE_OUT = 0.45, 0.38
+SLOW = {"brand": 0.8}
+FADE_IN, FADE_OUT = 0.50, 0.40
 
 def line_mask(ln):
     path, size, wght = ln["f"]; tr = ln["tr"]; S = 2
@@ -102,7 +115,7 @@ def render_card(name, layers, u, D):
         if p <= 0: continue
         h, w = m.shape
         img[y:y + h, x:x + w] = np.maximum(img[y:y + h, x:x + w], m * p * fo)
-    sc = 1.0 + 0.09 * (u / D)                          # slow cinematic push-in on the words
+    sc = 1.0 + 0.10 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))   # fade up first, then grow slowly
     M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc); img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC)
     return np.clip(img[..., None] * IVORY * 255, 0, 255).astype(np.uint8)
 
