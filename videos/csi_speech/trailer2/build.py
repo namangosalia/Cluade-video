@@ -11,8 +11,8 @@ W, H, FPS, SR = 1080, 1920, 30, 48000
 SRC = "in2.mp4"                                         # finalized edit v2 (no "Imagine a nation", no fades)
 TMP = "../.tmp/t2"; os.makedirs(TMP, exist_ok=True)
 F_CORM, F_CINZEL = "../fonts/Cormorant.ttf", "../fonts/Cinzel.ttf"
-F_SANS = "../fonts/Montserrat.ttf"                      # Gotham-style geometric sans (Gotham itself is commercial)
-IVORY = np.array([0xF5, 0xF3, 0xF1], np.float32) / 255          # Platinum white #F1F3F5 (BGR)
+F_SANS = "../fonts/Unbounded.ttf"                       # wide, heavy display sans (stand-in for Druk Wide / Monument Extended)
+IVORY = np.array([0xFA, 0xF7, 0xF5], np.float32) / 255          # Ice white #F5F7FA (BGR)
 
 def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 
@@ -77,16 +77,16 @@ def font(path, size, wght=None):
     f = ImageFont.truetype(path, size)
     if wght: f.set_variation_by_axes([wght])
     return f
-def CZ(t, sz=120, w=700): return dict(t=t, f=(F_SANS, sz, 700), tr=round(sz * 0.03))    # Bold 700, letter spacing +3%
-CARDS = {   # lines: (line, reveal start, gap above) -- reveals are quick: each screen lives 1.5-1.75 s
-    "leading": [(CZ("A Man Leading", 118), 0.0, 0), (CZ("the Change", 118), 0.0, 18)],
-    "how": [(CZ("In How the World", 104), 0.0, 0), (CZ("Prevents", 104), 0.0, 16), (CZ("Heart Attacks.", 104), 0.0, 16)],
-    "heart": [(CZ("Every Heart", 128), 0.0, 0), (CZ("Matters.", 128), 0.0, 18)],
-    "question1": [(CZ("One Question.", 128), 0.0, 0)],
-    "question2": [(CZ("Challenging", 112), 0.0, 0), (CZ("Decades of", 112), 0.0, 16), (CZ("Conventional", 112), 0.0, 16), (CZ("Thinking.", 112), 0.0, 16)],
-    "history": [(CZ("HISTORY IS OURS", 112, 700), 0.0, 0), (CZ("TO CHANGE.", 112, 700), 0.0, 20)],
-    "billion": [(CZ("LET'S SAVE A", 118, 700), 0.0, 0), (CZ("BILLION LIVES.", 118, 700), 0.0, 20)],
-    "brand": [(CZ("AnginaX", 150, 700), 0.0, 0)],
+def CZ(t, sz=150, w=900): return dict(t=t.upper(), f=(F_SANS, sz, w), tr=-0.01 * sz)   # ALL CAPS, heavy, tracking -1%
+CARDS = {   # lines: (line, reveal start, gap above); every line of a screen is set at one common size
+    "leading": [(CZ("A Man"), 0.0, 0), (CZ("Leading"), 0.0, 8), (CZ("the Change"), 0.0, 8)],
+    "how": [(CZ("In How"), 0.0, 0), (CZ("the World"), 0.0, 8), (CZ("Prevents"), 0.0, 8), (CZ("Heart"), 0.0, 8), (CZ("Attacks."), 0.0, 8)],
+    "heart": [(CZ("Every"), 0.0, 0), (CZ("Heart"), 0.0, 8), (CZ("Matters."), 0.0, 8)],
+    "question1": [(CZ("One"), 0.0, 0), (CZ("Question."), 0.0, 8)],
+    "question2": [(CZ("Challenging"), 0.0, 0), (CZ("Decades of"), 0.0, 8), (CZ("Conventional"), 0.0, 8), (CZ("Thinking."), 0.0, 8)],
+    "history": [(CZ("History"), 0.0, 0), (CZ("Is Ours"), 0.0, 8), (CZ("to Change."), 0.0, 8)],
+    "billion": [(CZ("Let's Save"), 0.0, 0), (CZ("a Billion"), 0.0, 8), (CZ("Lives."), 0.0, 8)],
+    "brand": [(CZ("AnginaX", 170), 0.0, 0)],
 }
 SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
@@ -104,14 +104,14 @@ _capc = {}
 def cap_img(text):
     if text not in _capc:
         def row(t_):   # "*" bold, "^" big bold number, "**" biggest bold; plain = SemiBold
-            if t_.startswith("**"): return line_mask(CZ(t_[2:], 250, 700))[0]
-            if t_.startswith("^"): return line_mask(CZ(t_[1:], 175, 700))[0]
-            if t_.startswith("*"): return line_mask(CZ(t_[1:], 112, 700))[0]
-            return line_mask(CZ(t_, 98, 600))[0]
+            if t_.startswith("**"): return line_mask(CZ(t_[2:], 230))[0]
+            if t_.startswith("^"): return line_mask(CZ(t_[1:], 160))[0]
+            if t_.startswith("*"): return line_mask(CZ(t_[1:], 92))[0]
+            return line_mask(CZ(t_, 78))[0]
         rows = [row(t_) for t_ in text.split("\n")]
-        w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) - 14 * (len(rows) - 1), w_), np.float32); y_ = 0
+        w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) + 12 * (len(rows) - 1), w_), np.float32); y_ = 0
         for r in rows:
-            x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] - 14
+            x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] + 12
         sh = np.zeros_like(m)                              # no glow, shadow or outline
         _capc[text] = (m, sh)
     return _capc[text]
@@ -137,15 +137,21 @@ def line_mask(ln):
         wd = sum(f1.getlength(c) for c in ln["t"]) + tr * (len(ln["t"]) - 1)
         if wd <= 940: break
         size -= 2
-    fS = font(path, size * S, wght); bb = f1.getbbox("HÅgy" if ln["t"] != ln["t"].upper() else "HÅ")
+    fS = font(path, size * S, wght); bb = f1.getbbox("HÅgy" if ln["t"] != ln["t"].upper() else "H")
     im = Image.new("L", (int(wd * S) + 40 * S, (bb[3] - bb[1]) * S + 40 * S), 0); d = ImageDraw.Draw(im); x = 20 * S
     for c in ln["t"]:
         d.text((x, 20 * S - bb[1] * S), c, font=fS, fill=255); x += fS.getlength(c) + tr * S
     im = im.resize((im.width // S, im.height // S), Image.LANCZOS)
     return np.asarray(im).astype(np.float32) / 255, bb[3] - bb[1]
 
+def fit_size(ln, limit=930):
+    path, size, wght = ln["f"]; f1 = font(path, 100, wght)
+    wd = sum(f1.getlength(c) for c in ln["t"]) + ln["tr"] / size * 100 * (len(ln["t"]) - 1)
+    return min(size, int(100 * limit / wd))
 def build_card(name):
-    rows = [(line_mask(ln), t, g) for ln, t, g in CARDS[name]]
+    sz = min(fit_size(ln) for ln, t, g in CARDS[name])      # one common size per screen: big, wide and even
+    lines = [(dict(ln, f=(ln["f"][0], sz, ln["f"][2]), tr=-0.01 * sz), t, g) for ln, t, g in CARDS[name]]
+    rows = [(line_mask(ln), t, int(0.24 * sz) if g else 0) for ln, t, g in lines]   # open leading for heavy caps
     tot = sum(h + g for (m, h), t, g in rows); y = H / 2 - tot / 2 - 20; out = []
     for (m, h), t, g in rows:
         y += g; out.append((m, int(W / 2 - m.shape[1] / 2), int(y - 20), t)); y += h
