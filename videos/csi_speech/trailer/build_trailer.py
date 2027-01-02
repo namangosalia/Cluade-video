@@ -50,9 +50,9 @@ SEQ = [
     ("black", 0.35),
     ("card", "heartpass", 3.4),
     # 05 The Legacy
-    fade(V2(28.24, 34.38), fi=0.50),                   # Ten years after this ... let them remember
+    fade(V2(28.80, 34.38), fi=0.50),                   # Ten years after this ... let them remember
     V2(36.64, 43.56),                                  # 2027 a year where India changed ... heart attacks.
-    fade(V2(43.96, 46.60), fo=1.00),                   # Let's together save a billion lives.  (before "Thank you")
+    fade(V2(43.96, 46.45), fo=1.00),                   # Let's together save a billion lives.  (before "Thank you")
     ("black", 0.90),                                   # brief cinematic pause
     ("card", "final", 8.6),                            # ~4.5 s full hold, then fade to black
     ("black", 0.60),
@@ -204,6 +204,8 @@ def main():
     enc.stdin.close(); enc.wait()
     np.concatenate(audio).astype(np.float32).tofile("../.tmp/trailer_a.f32")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "../.tmp/trailer_a.f32",
+                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000", "../.tmp/trailer_a0.wav"], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "../.tmp/trailer_a0.wav",         # second pass: land on -14 LUFS
                     "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000", "../.tmp/trailer_a.wav"], check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "../.tmp/trailer_v.mp4", "-i", "../.tmp/trailer_a.wav", "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest",
