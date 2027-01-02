@@ -22,8 +22,16 @@ STY = {"white": (vfont("/usr/share/fonts/opentype/inter/Inter-Bold.otf", 60), WH
        "ital": (vfont("fonts/PlayfairDisplay-Italic.ttf", 86, 700), GOLD, 0),
        "caps": (vfont("fonts/BarlowSemiCondensed-ExtraBold.ttf", 150), GOLD, 2),
        "hi":   (vfont("fonts/BarlowSemiCondensed-ExtraBold.ttf", 190), (255, 221, 0), 3)}   # the highlight: bright yellow
+LOOK = os.environ.get("LOOK", "gold")
+if LOOK == "blue":   # same small/big layout, in the blue look: tracked white caps + heavy bold blue
+    BLUE = (70, 174, 240); MS = "fonts/Montserrat.ttf"
+    STY = {"white": (vfont("/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", 46), WHITE, 9),
+           "ital": (vfont(MS, 90, 800), BLUE, -1),
+           "caps": (vfont(MS, 110, 800), BLUE, -1),
+           "hi":   (vfont(MS, 170, 800), BLUE, -2)}
 
 def word_img(text, sty):
+    if LOOK == "blue": text = text.upper()
     f, col, tr = STY[sty]; bb = f.getbbox(text); w = int(f.getlength(text) + tr * len(text)) + 60; asc, desc = f.getmetrics()
     im = Image.new("RGBA", (w, asc + desc + 60), (0, 0, 0, 0)); d = ImageDraw.Draw(im); x = 30
     for ch in text: d.text((x, 30), ch, font=f, fill=col + (255,)); x += f.getlength(ch) + tr
@@ -46,8 +54,9 @@ for t0, t1, lines in G:
     for sty, words in lines:
         txt = " ".join(w for w, _ in words); top, bot = gbox(sty, "Hg" if sty not in ("caps", "hi") else "HB")
         if sty == "ital": top, bot = gbox(sty, "Hh")
+        if LOOK == "blue": top, bot = gbox(sty, "HB")
         imgs = [(word_img(w, sty)[0], ts) for w, ts in words]
-        sp = STY[sty][0].getlength(" ") * (0.9 if sty != "caps" else 0.55)
+        sp = STY[sty][0].getlength(" ") * (0.9 if (sty != "caps" or LOOK == "blue") else 0.55) + (STY[sty][2] if LOOK == "blue" else 0)
         lw = sum(im.shape[1] - 60 for im, _ in imgs) + sp * (len(imgs) - 1)
         rows.append((imgs, lw, top, bot, sp)); tot += (bot - top)
     tot += GAP * (len(rows) - 1)
