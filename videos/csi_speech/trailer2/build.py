@@ -19,27 +19,31 @@ def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 # ("card", name, dur) | ("black", dur) | ("video", a, b, fade_in, pause, fade_out, audio_until)
 #   video: plays source a..b; then holds the last frame for pause+fade_out while fading to black;
 #   audio_until lets the speech run on under the held/fading frame (else silence after b).
+AGE = "age.mp4"                                         # complete "one third ... below age 50 ... age 35" clip
 SEQ = [   # every message: 2 s in total (words fade up, then slowly grow toward you, then fade back to the speaker)
     ("card", "leading", 2.0),
     ("card", "how", 2.0),
-    ("video", 0.00, 26.03, 0.45, 0.00, 0.45, None),    # ... cardiovascular disease without realizing it.
+    # ("video", src, a, b, fade_in, pause, fade_out, audio_until, dissolve_from_previous)
+    ("video", SRC, 0.00, 6.43, 0.45, 0.00, 0.00, None, False),     # But these are not numbers ... our communities.
+    ("video", AGE, 0.00, 7.04, 0.00, 0.00, 0.00, None, True),      # One third ... below age 50. Many had not even reached to age 35.
+    ("video", SRC, 9.43, 26.03, 0.00, 0.00, 0.45, None, True),     # At the age ... without realizing it.
     ("card", "heart", 2.0),
-    ("video", 26.03, 34.27, 0.45, 0.25, 0.45, None),   # Something has to change ... assess it episodically?  (brief pause)
-    ("card", "question", 2.0),
-    ("video", 34.27, 61.45, 0.45, 0.00, 1.80, 63.20),  # India has tremendous opportunity ... save a billion lives. Thank you.
+    ("video", SRC, 26.03, 34.27, 0.45, 0.25, 0.45, None, False),   # Something has to change ... assess it episodically?
+    ("card", "question1", 2.0),
+    ("card", "question2", 2.0),
+    ("video", SRC, 34.27, 61.45, 0.45, 1.00, 1.20, 63.20, False),  # India has ... save a billion lives. (pause on his face, Thank you.)
     ("black", 0.30),
     ("card", "history", 2.0),
     ("card", "billion", 2.0),
     ("card", "brand", 2.6),
     ("black", 0.50),
 ]
-DISSOLVE = [6.43, 9.43, 27.27, 39.57, 47.17]          # clip joins inside the edit -> soft dissolve instead of a hard cut
+DISSOLVE = [27.27, 39.57, 47.17]                # clip joins inside the edit -> soft dissolve instead of a hard cut
 DISS_D = 0.40
 
 # ------------------------------------------------------------------ camera: a distinct move on every shot
 # (start, end, zoom0, zoom1, x0, x1)  x = horizontal offset of the framing centre, fraction of frame width
 SHOTS = [(0.00, 6.43, 1.04, 1.16, 0.000, 0.020),      # push in, drifting right
-         (6.43, 9.43, 1.18, 1.07, -0.020, 0.000),     # pull back
          (9.43, 26.03, 1.05, 1.21, 0.025, -0.020),    # long slow push in, drifting left
          (26.03, 27.27, 1.12, 1.17, 0.000, 0.010),
          (27.27, 34.27, 1.21, 1.06, 0.000, 0.000),    # the question: pull back to reveal
@@ -47,8 +51,9 @@ SHOTS = [(0.00, 6.43, 1.04, 1.16, 0.000, 0.020),      # push in, drifting right
          (39.57, 47.17, 1.11, 1.17, 0.025, -0.025),   # lateral glide
          (47.17, 63.50, 1.04, 1.25, 0.000, 0.000)]    # climax: long building push toward his face
 FACE_Y = 0.34                                          # his face/upper chest sits here in the source frame
-def cam_at(s):
-    for s0, s1, z0, z1, x0, x1 in SHOTS:
+SHOTS_BY = {AGE: [(0.00, 7.10, 1.15, 1.03, -0.015, 0.010)]}    # age clip: pull back
+def cam_at(s, src=SRC):
+    for s0, s1, z0, z1, x0, x1 in SHOTS_BY.get(src, SHOTS):
         if s0 <= s < s1 or (s1 == SHOTS[-1][1] and s >= s0):
             u = min(1.0, max(0.0, (s - s0) / (s1 - s0))); e = 0.45 * u + 0.55 * smooth(u)   # steady glide, soft ends
             return z0 + (z1 - z0) * e, x0 + (x1 - x0) * e
@@ -57,8 +62,8 @@ _yy, _xx = np.mgrid[0:H, 0:W].astype(np.float32)
 _r = np.sqrt(((_xx - W / 2) / (W / 2)) ** 2 * 0.9 + ((_yy - H / 2) / (H / 2)) ** 2)
 VIGNETTE = (1 - 0.30 * np.clip(_r / 1.25, 0, 1) ** 2.4)[..., None].astype(np.float32)   # subtle cinema vignette
 
-def camera(fr, s):
-    h, w = fr.shape[:2]; z, xo = cam_at(s); sc = W / w * z
+def camera(fr, s, src=SRC):
+    h, w = fr.shape[:2]; z, xo = cam_at(s, src); sc = W / w * z
     px, py = (0.5 + xo) * w, FACE_Y * h                 # source point that lands at the output anchor
     ox, oy = W * 0.5, H * FACE_Y
     px = min(max(px, ox / sc), w - (W - ox) / sc); py = min(max(py, oy / sc), h - (H - oy) / sc)   # never show an edge
@@ -76,14 +81,48 @@ CARDS = {   # lines: (line, reveal start, gap above) -- reveals are quick: each 
     "leading": [(CZ("A Man Leading", 118), 0.0, 0), (CZ("the Change", 118), 0.0, 18)],
     "how": [(CZ("In How the World", 104), 0.0, 0), (CZ("Prevents", 104), 0.0, 16), (CZ("Heart Attacks.", 104), 0.0, 16)],
     "heart": [(CZ("Every Heart", 128), 0.0, 0), (CZ("Matters.", 128), 0.0, 18)],
-    "question": [(CZ("One Question.", 124), 0.0, 0),
-                 (CZ("Challenging Decades of", 74), 0.0, 40), (CZ("Conventional Thinking.", 74), 0.0, 12)],
+    "question1": [(CZ("One Question.", 128), 0.0, 0)],
+    "question2": [(CZ("Challenging", 112), 0.0, 0), (CZ("Decades of", 112), 0.0, 16), (CZ("Conventional", 112), 0.0, 16), (CZ("Thinking.", 112), 0.0, 16)],
     "history": [(CZ("HISTORY IS OURS", 112, 700), 0.0, 0), (CZ("TO CHANGE.", 112, 700), 0.0, 20)],
     "billion": [(CZ("LET'S SAVE A", 118, 700), 0.0, 0), (CZ("BILLION LIVES.", 118, 700), 0.0, 20)],
     "brand": [(CZ("AnginaX", 150, 700), 0.0, 0)],
 }
 SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
+
+# key-word captions: (source, start, end, text) in source time
+CAPS = [(AGE, 2.24, 3.75, "< AGE 50"), (AGE, 5.78, 7.00, "AGE 35"),
+        (SRC, 2.32, 3.38, "FAMILIES"), (SRC, 3.42, 3.96, "BROTHERS"), (SRC, 3.98, 4.62, "SISTERS"),
+        (SRC, 4.66, 5.02, "FRIENDS"), (SRC, 5.04, 5.40, "COLLEAGUES"), (SRC, 5.42, 6.35, "COMMUNITIES"),
+        (SRC, 12.04, 13.00, "CAREERS"), (SRC, 15.04, 16.25, "FAMILIES"), (SRC, 17.92, 20.10, "ECONOMIC\nGROWTH"),
+        (SRC, 23.68, 25.95, "WITHOUT\nREALIZING IT"), (SRC, 33.00, 34.25, "EPISODICALLY?"),
+        (SRC, 35.42, 39.20, "TREMENDOUS\nOPPORTUNITY"), (SRC, 41.94, 42.90, "WORK\nTOGETHER"), (SRC, 44.16, 45.45, "OUR FUTURE"),
+        (SRC, 52.38, 53.75, "2027"), (SRC, 60.52, 62.10, "A BILLION\nLIVES")]
+CAP_Y = 0.66                                             # at his tie, below the face
+_capc = {}
+def cap_img(text):
+    if text not in _capc:
+        rows = [line_mask(CZ(t_, 98, 600))[0] for t_ in text.split("\n")]
+        w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) - 14 * (len(rows) - 1), w_), np.float32); y_ = 0
+        for r in rows:
+            x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] - 14
+        sh = np.clip(cv2.GaussianBlur(cv2.dilate(m, np.ones((5, 5), np.uint8)), (0, 0), 7) * 1.4, 0, 1)   # soft dark shadow (not a colour)
+        _capc[text] = (m, sh)
+    return _capc[text]
+def draw_caption(o, src, s):
+    for c_src, t0, t1, text in CAPS:
+        if c_src == src and t0 - 0.02 <= s < t1 + 0.22:
+            a = smooth((s - t0 + 0.02) / 0.22) * (1 - smooth((s - t1) / 0.22))
+            m, sh = cap_img(text); h, w = m.shape
+            sc = 0.94 + 0.06 * smooth((s - t0) / 0.5)
+            if sc < 0.999:
+                m = cv2.resize(m, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA); sh = cv2.resize(sh, m.shape[::-1], interpolation=cv2.INTER_AREA); h, w = m.shape
+            x, y = int(W / 2 - w / 2), int(H * CAP_Y - h / 2)
+            reg = o[y:y + h, x:x + w].astype(np.float32)
+            reg = reg * (1 - 0.62 * sh[..., None] * a)
+            reg = reg * (1 - m[..., None] * a) + (m[..., None] * a) * IVORY * 255
+            o[y:y + h, x:x + w] = np.clip(reg, 0, 255).astype(np.uint8)
+    return o
 
 def line_mask(ln):
     path, size, wght = ln["f"]; tr = ln["tr"]; S = 2
@@ -120,20 +159,29 @@ def render_card(name, layers, u, D):
     return np.clip(img[..., None] * IVORY * 255, 0, 255).astype(np.uint8)
 
 # ------------------------------------------------------------------ media
-def frames(a, b):
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-i", SRC, "-t", f"{b - a:.3f}", "-vf", f"fps={FPS}",
+SIZE = {}
+def src_size(src):
+    if src not in SIZE:
+        b_ = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
+        im = cv2.imdecode(np.frombuffer(b_, np.uint8), cv2.IMREAD_COLOR); SIZE[src] = (im.shape[1], im.shape[0])
+    return SIZE[src]
+def frames(src, a, b):
+    fw, fh = src_size(src)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-i", src, "-t", f"{b - a:.3f}", "-vf", f"fps={FPS}",
                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE, bufsize=10 ** 8)
-    n, last, fw, fh = int(round((b - a) * FPS)), None, 720, 1280
+    n, last = int(round((b - a) * FPS)), None
     for i in range(n):
         buf = p.stdout.read(fw * fh * 3)
         if len(buf) == fw * fh * 3: last = np.frombuffer(buf, np.uint8).reshape(fh, fw, 3)
         yield last
     p.kill()
 
-AUDIO = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", SRC, "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
-                                     capture_output=True).stdout, np.float32).reshape(-1, 2)
-def audio(a, b):
-    x = AUDIO[int(a * SR):int(b * SR)].copy(); n = int(round((b - a) * SR))
+_aud = {}
+def audio(src, a, b):
+    if src not in _aud:
+        _aud[src] = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
+                                                 capture_output=True).stdout, np.float32).reshape(-1, 2)
+    x = _aud[src][int(a * SR):int(b * SR)].copy(); n = int(round((b - a) * SR))
     y = np.zeros((n, 2), np.float32); y[:len(x)] = x[:n]
     k = 240; y[:k] *= np.linspace(0, 1, k)[:, None]; y[-k:] *= np.linspace(1, 0, k)[:, None]
     return y
@@ -144,7 +192,7 @@ def main():
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
          "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", f"{TMP}/v.mp4"], stdin=subprocess.PIPE)
-    out_a, t = [], 0.0
+    out_a, t = [], 0.0; last_out = None
     for ev in SEQ:
         if ev[0] == "black":
             D = ev[1]; out_a.append(np.zeros((int(round(D * SR)), 2), np.float32))
@@ -159,8 +207,8 @@ def main():
             else:
                 for i in range(int(round(D * FPS))): enc.stdin.write(render_card(name, L, i / FPS, D).tobytes())
         else:
-            _, a, b, fi, pause, fo, aud_until = ev; D = b - a; hold = pause + fo
-            au = audio(a, aud_until if aud_until else b)
+            _, src, a, b, fi, pause, fo, aud_until, link = ev; D = b - a; hold = pause + fo
+            au = audio(src, a, aud_until if aud_until else b)
             tot = int(round((D + hold) * SR)); au2 = np.zeros((tot, 2), np.float32); au2[:min(tot, len(au))] = au[:tot]
             if aud_until:                                   # speech runs on under the fade; ease it out at the very end
                 k = int(0.5 * SR); e = min(tot, int((aud_until - a) * SR)); au2[e - k:e] *= np.linspace(1, 0, k)[:, None]; au2[e:] = 0
@@ -168,7 +216,7 @@ def main():
             if enc:
                 last = None
                 prev = None; held = {}
-                for i, fr in enumerate(frames(a, b)):
+                for i, fr in enumerate(frames(src, a, b)):
                     s = a + i / FPS; g = smooth((i / FPS) / fi) if fi else 1.0
                     for c in DISSOLVE:                  # freeze the outgoing shot and melt it into the incoming one
                         if a < c < b and c <= s < c + DISS_D:
@@ -176,12 +224,18 @@ def main():
                             k = smooth((s - c) / DISS_D)
                             if held[c] is not None: fr = (held[c].astype(np.float32) * (1 - k) + fr.astype(np.float32) * k).astype(np.uint8)
                     if not any(c <= s < c + DISS_D for c in DISSOLVE): prev = fr
-                    o = camera(fr, s); last = (fr, s)
-                    enc.stdin.write((o.astype(np.float32) * g).astype(np.uint8).tobytes() if g < 0.999 else o.tobytes())
+                    o = draw_caption(camera(fr, s, src), src, s); last = (fr, s)
+                    if link and last_out is not None and i / FPS < DISS_D:     # dissolve from the previous clip
+                        k = smooth((i / FPS) / DISS_D); o = (last_out.astype(np.float32) * (1 - k) + o.astype(np.float32) * k).astype(np.uint8)
+                    if i / FPS >= DISS_D or not link: pass
+                    o = (o.astype(np.float32) * g).astype(np.uint8) if g < 0.999 else o
+                    enc.stdin.write(o.tobytes()); cur_out = o
+                last_out = cur_out
                 fr, s = last
-                for i in range(int(round(hold * FPS))):       # hold the last frame (camera keeps drifting), then fade
-                    u = i / FPS; g = 1 - smooth((u - pause) / fo); s2 = s + u
-                    enc.stdin.write((camera(fr, s2).astype(np.float32) * g).astype(np.uint8).tobytes())
+                for i in range(int(round(hold * FPS))):       # hold on his face (camera keeps drifting), then fade
+                    u = i / FPS; g = 1 - smooth((u - pause) / fo) if fo else 1.0; s2 = s + u
+                    o = draw_caption(camera(fr, s2, src), src, s2)
+                    enc.stdin.write((o.astype(np.float32) * g).astype(np.uint8).tobytes())
             D = D + hold
         t += D if ev[0] == "video" else ev[-1] if ev[0] == "black" else ev[2]
         print(f"{t:7.2f}  {ev[0]} {ev[1]}", file=sys.stderr)
