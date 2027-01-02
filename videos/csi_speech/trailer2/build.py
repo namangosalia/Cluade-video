@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspirational trailer from Naman's finalized edit (trailer2/in.mp4).
+"""Inspirational trailer (STYLE=gold: gold/white reference look, STYLE=blue: tracked-white + bold-blue look) from Naman's finalized edit (trailer2/in.mp4).
 Spoken content untouched: the edit is only split at its own silent joins to place black title screens.
 Ivory (#F2EFE6) serif typography on pure black, gentle camera drift on the speaker footage."""
 import os, subprocess, sys
@@ -72,103 +72,125 @@ def camera(fr, s, src=SRC):
     o = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
     return (o.astype(np.float32) * VIGNETTE).astype(np.uint8)
 
-# ------------------------------------------------------------------ typography
+# ------------------------------------------------------------------ typography (two looks, chosen with STYLE=gold|blue)
+STYLE = os.environ.get("STYLE", "gold")
+INTER = "/usr/share/fonts/opentype/inter/"
+GOLD, YELLOW, WHITE, BLUE = (222, 184, 110), (255, 221, 0), (255, 255, 255), (70, 174, 240)
 def font(path, size, wght=None):
     f = ImageFont.truetype(path, size)
-    if wght: f.set_variation_by_axes([wght])
+    if wght:
+        try: f.set_variation_by_axes([wght])
+        except Exception: pass
     return f
-def CZ(t, sz=150, w=900): return dict(t=t.upper(), f=(F_SANS, sz, w), tr=-0.01 * sz)   # ALL CAPS, heavy, tracking -1%
-CARDS = {   # lines: (line, reveal start, gap above); every line of a screen is set at one common size
-    "leading": [(CZ("A Man"), 0.0, 0), (CZ("Leading"), 0.0, 8), (CZ("the Change"), 0.0, 8)],
-    "how": [(CZ("In How"), 0.0, 0), (CZ("the World"), 0.0, 8), (CZ("Prevents"), 0.0, 8), (CZ("Heart"), 0.0, 8), (CZ("Attacks."), 0.0, 8)],
-    "heart": [(CZ("Every"), 0.0, 0), (CZ("Heart"), 0.0, 8), (CZ("Matters."), 0.0, 8)],
-    "question1": [(CZ("One"), 0.0, 0), (CZ("Question."), 0.0, 8)],
-    "question2": [(CZ("Challenging"), 0.0, 0), (CZ("Decades of"), 0.0, 8), (CZ("Conventional"), 0.0, 8), (CZ("Thinking."), 0.0, 8)],
-    "history": [(CZ("History"), 0.0, 0), (CZ("Is Ours"), 0.0, 8), (CZ("to Change."), 0.0, 8)],
-    "billion": [(CZ("Let's Save"), 0.0, 0), (CZ("a Billion"), 0.0, 8), (CZ("Lives."), 0.0, 8)],
-    "brand": [(CZ("AnginaX", 170), 0.0, 0)],
+# role -> (font path, size, weight, RGB colour, tracking as fraction of size, force caps)
+ROLES = {
+    "gold": {"lead": (INTER + "Inter-Bold.otf", 64, None, WHITE, 0.0, False),
+             "ital": ("../fonts/PlayfairDisplay-Italic.ttf", 96, 700, GOLD, 0.0, False),
+             "big":  ("../fonts/BarlowSemiCondensed-ExtraBold.ttf", 165, None, GOLD, 0.012, True),
+             "hi":   ("../fonts/BarlowSemiCondensed-ExtraBold.ttf", 190, None, YELLOW, 0.015, True),
+             "huge": ("../fonts/BarlowSemiCondensed-ExtraBold.ttf", 280, None, GOLD, 0.01, True),
+             "brand": ("../fonts/PlayfairDisplay-Italic.ttf", 190, 700, GOLD, 0.0, False)},
+    "blue": {"lead": (INTER + "Inter-SemiBold.otf", 44, None, (236, 239, 243), 0.20, True),
+             "ital": ("../fonts/Montserrat.ttf", 140, 800, BLUE, -0.01, True),
+             "big":  ("../fonts/Montserrat.ttf", 140, 800, BLUE, -0.01, True),
+             "hi":   ("../fonts/Montserrat.ttf", 150, 800, BLUE, -0.01, True),
+             "huge": ("../fonts/Montserrat.ttf", 250, 800, BLUE, -0.01, True),
+             "brand": ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, False)}}[STYLE]
+ALIGN_LEFT = STYLE == "blue"                           # the reference look sits left-aligned
+MARGIN = 62
+
+CARDS = {   # screens: rows of (role, text)
+    "leading":   [("lead", "A man"), ("big", "Leading"), ("big", "the Change")],
+    "how":       [("lead", "In how the world"), ("big", "Prevents"), ("hi", "Heart Attacks.")],
+    "heart":     [("lead", "Every heart"), ("big", "Matters.")],
+    "question1": [("lead", "One"), ("big", "Question.")],
+    "question2": [("lead", "Challenging decades of"), ("big", "Conventional"), ("big", "Thinking.")],
+    "history":   [("lead", "History is ours"), ("big", "to Change.")],
+    "billion":   [("lead", "Let's save a"), ("hi", "Billion Lives.")],
+    "brand":     [("brand", "AnginaX")],
 }
+CARD_K = 1.25                                          # screens are set larger than on-video captions
 SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
 
-# key-word captions: (source, start, end, text) in source time
-CAPS = [(AGE, 2.24, 3.75, "< Age\n^50"), (AGE, 5.78, 7.00, "Age\n^35"),
-        (SRC, 2.32, 3.38, "*Families"), (SRC, 3.42, 3.96, "Brothers"), (SRC, 3.98, 4.62, "Sisters"),
-        (SRC, 4.66, 5.02, "Friends"), (SRC, 5.04, 5.40, "Colleagues"), (SRC, 5.42, 6.35, "Communities"),
-        (SRC, 12.04, 13.00, "Careers"), (SRC, 15.04, 16.25, "*Families"), (SRC, 17.92, 20.10, "Economic\nGrowth"),
-        (SRC, 23.68, 25.95, "Without\nRealizing It"), (SRC, 33.00, 34.25, "Episodically?"),
-        (SRC, 34.58, 37.40, "*India"), (SRC, 39.60, 41.10, "*Our People"), (SRC, 41.94, 42.90, "Work\nTogether"), (SRC, 44.16, 45.45, "Our Future"),
-        (SRC, 52.38, 54.10, "**2027"), (SRC, 60.52, 62.10, "A Billion\nLives")]
+# key-word captions on the speaker: (source, start, end, rows) in source time
+CAPS = [(AGE, 2.24, 3.75, [("lead", "Below age"), ("huge", "50")]), (AGE, 5.78, 7.00, [("lead", "Not even"), ("huge", "35")]),
+        (SRC, 2.32, 3.38, [("lead", "These are"), ("big", "Families")]), (SRC, 3.42, 3.96, [("big", "Brothers")]), (SRC, 3.98, 4.62, [("big", "Sisters")]),
+        (SRC, 4.66, 5.02, [("big", "Friends")]), (SRC, 5.04, 5.40, [("big", "Colleagues")]), (SRC, 5.42, 6.35, [("lead", "Our"), ("big", "Communities")]),
+        (SRC, 12.04, 13.00, [("lead", "Build their"), ("big", "Careers")]), (SRC, 15.04, 16.25, [("lead", "Raising"), ("big", "Families")]),
+        (SRC, 17.92, 20.10, [("lead", "Economic growth of"), ("big", "Our Nation")]),
+        (SRC, 23.68, 25.95, [("lead", "Without"), ("big", "Realizing It")]), (SRC, 32.26, 34.25, [("lead", "Why assess it"), ("ital", "episodically?")]),
+        (SRC, 34.58, 37.40, [("lead", "Tremendous opportunity"), ("big", "India")]), (SRC, 39.60, 41.10, [("big", "Our People"), ("lead", "Require your help")]),
+        (SRC, 41.94, 42.90, [("lead", "Work"), ("big", "Together")]), (SRC, 44.16, 45.45, [("lead", "Our future"), ("ital", "depends on us")]),
+        (SRC, 52.38, 54.10, [("lead", "Let them remember"), ("huge", "2027")]), (SRC, 60.52, 62.10, [("lead", "Save a"), ("hi", "Billion Lives")])]
 CAP_Y = 0.66                                             # at his tie, below the face
+
+def row_mask(role, text, k=1.0, limit=None):
+    path, size, wght, col, trf, caps = ROLES[role]
+    t = text.upper() if caps else text; size = int(size * k); limit = limit or (W - 2 * MARGIN)
+    while True:
+        f1 = font(path, size, wght); tr = trf * size
+        wd = sum(f1.getlength(c) for c in t) + tr * (len(t) - 1)
+        if wd <= limit: break
+        size -= 2
+    S = 2; fS = font(path, size * S, wght)
+    ref = "H" if (caps or t.isupper() or t.isdigit()) else "Hdg"
+    bb = f1.getbbox(ref); top, bot = bb[1], bb[3]
+    if role == "ital": bb2 = f1.getbbox("Hhgy"); top, bot = bb2[1], bb2[3]
+    pad = 30
+    im = Image.new("L", (int(wd * S) + 2 * pad * S, (bot - top) * S + 2 * pad * S), 0); d = ImageDraw.Draw(im); x = pad * S
+    for c in t:
+        d.text((x, pad * S - top * S), c, font=fS, fill=255); x += fS.getlength(c) + tr * S
+    im = im.resize((im.width // S, im.height // S), Image.LANCZOS)
+    return np.asarray(im).astype(np.float32) / 255, bot - top, col, size
+
+def block(rows, k=1.0, gap=None):
+    """Lay rows out into an RGB colour plane + alpha, centred or left-aligned."""
+    R = [row_mask(r, t, k) for r, t in rows]; pad = 30
+    g = gap if gap is not None else int(18 * k)
+    wmax = max(m.shape[1] for m, *_ in R); hsum = sum(h for _, h, _, _ in R) + g * (len(R) - 1) + 2 * pad
+    A = np.zeros((hsum, wmax), np.float32); C = np.zeros((hsum, wmax, 3), np.float32); y = 0
+    for m, h, col, _ in R:
+        x = 0 if ALIGN_LEFT else (wmax - m.shape[1]) // 2
+        sub = A[y:y + m.shape[0], x:x + m.shape[1]]; upd = m > sub
+        C[y:y + m.shape[0], x:x + m.shape[1]][upd] = np.array(col[::-1], np.float32) / 255
+        A[y:y + m.shape[0], x:x + m.shape[1]] = np.maximum(sub, m); y += h + g
+    SH = np.clip(cv2.GaussianBlur(A, (0, 0), 9) * 0.85, 0, 1)   # soft drop shadow, as in the reference looks
+    return C, A, SH
+
+def place(o, C, A, SH, cx, cy, a, sc=1.0):
+    """Composite a block onto frame o (uint8 BGR); (cx, cy) = anchor (left edge or centre x, centre y)."""
+    if sc != 1.0:
+        nw, nh = max(1, int(A.shape[1] * sc)), max(1, int(A.shape[0] * sc))
+        C = cv2.resize(C, (nw, nh), interpolation=cv2.INTER_AREA); A = cv2.resize(A, (nw, nh), interpolation=cv2.INTER_AREA); SH = cv2.resize(SH, (nw, nh), interpolation=cv2.INTER_AREA)
+    h, w = A.shape; x = int(cx - 30 if ALIGN_LEFT else cx - w / 2); y = int(cy - h / 2)
+    xa, ya, xb, yb = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if xb <= xa or yb <= ya: return o
+    a_ = A[ya - y:yb - y, xa - x:xb - x, None] * a; sh = SH[ya - y:yb - y, xa - x:xb - x, None] * a
+    reg = o[ya:yb, xa:xb].astype(np.float32)
+    reg = reg * (1 - sh) ; reg = reg * (1 - a_) + C[ya - y:yb - y, xa - x:xb - x] * 255 * a_
+    o[ya:yb, xa:xb] = np.clip(reg, 0, 255).astype(np.uint8); return o
+
 _capc = {}
-def cap_img(text):
-    if text not in _capc:
-        def row(t_):   # "*" bold, "^" big bold number, "**" biggest bold; plain = SemiBold
-            if t_.startswith("**"): return line_mask(CZ(t_[2:], 230))[0]
-            if t_.startswith("^"): return line_mask(CZ(t_[1:], 160))[0]
-            if t_.startswith("*"): return line_mask(CZ(t_[1:], 92))[0]
-            return line_mask(CZ(t_, 78))[0]
-        rows = [row(t_) for t_ in text.split("\n")]
-        w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) + 12 * (len(rows) - 1), w_), np.float32); y_ = 0
-        for r in rows:
-            x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] + 12
-        sh = np.zeros_like(m)                              # no glow, shadow or outline
-        _capc[text] = (m, sh)
-    return _capc[text]
 def draw_caption(o, src, s):
-    for c_src, t0, t1, text in CAPS:
+    for i, (c_src, t0, t1, rows) in enumerate(CAPS):
         if c_src == src and t0 - 0.02 <= s < t1 + 0.22:
             a = smooth((s - t0 + 0.02) / 0.22) * (1 - smooth((s - t1) / 0.22))
-            m, sh = cap_img(text); h, w = m.shape
+            if i not in _capc: _capc[i] = block(rows)
             sc = (1 + 0.05 * smooth((s - t0) / max(0.4, t1 - t0 + 0.2))) / 1.05   # subtle 100% -> 105%
-            if sc < 0.999:
-                m = cv2.resize(m, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA); sh = cv2.resize(sh, m.shape[::-1], interpolation=cv2.INTER_AREA); h, w = m.shape
-            x, y = int(W / 2 - w / 2), int(H * CAP_Y - h / 2)
-            reg = o[y:y + h, x:x + w].astype(np.float32)
-            pass
-            reg = reg * (1 - m[..., None] * a) + (m[..., None] * a) * IVORY * 255
-            o[y:y + h, x:x + w] = np.clip(reg, 0, 255).astype(np.uint8)
+            o = place(o, *_capc[i], MARGIN if ALIGN_LEFT else W / 2, H * CAP_Y, a, sc)
     return o
 
-def line_mask(ln):
-    path, size, wght = ln["f"]; tr = ln["tr"]; S = 2
-    while True:
-        f1 = font(path, size, wght)
-        wd = sum(f1.getlength(c) for c in ln["t"]) + tr * (len(ln["t"]) - 1)
-        if wd <= 940: break
-        size -= 2
-    fS = font(path, size * S, wght); bb = f1.getbbox("HÅgy" if ln["t"] != ln["t"].upper() else "H")
-    im = Image.new("L", (int(wd * S) + 40 * S, (bb[3] - bb[1]) * S + 40 * S), 0); d = ImageDraw.Draw(im); x = 20 * S
-    for c in ln["t"]:
-        d.text((x, 20 * S - bb[1] * S), c, font=fS, fill=255); x += fS.getlength(c) + tr * S
-    im = im.resize((im.width // S, im.height // S), Image.LANCZOS)
-    return np.asarray(im).astype(np.float32) / 255, bb[3] - bb[1]
-
-def fit_size(ln, limit=930):
-    path, size, wght = ln["f"]; f1 = font(path, 100, wght)
-    wd = sum(f1.getlength(c) for c in ln["t"]) + ln["tr"] / size * 100 * (len(ln["t"]) - 1)
-    return min(size, int(100 * limit / wd))
 def build_card(name):
-    sz = min(fit_size(ln) for ln, t, g in CARDS[name])      # one common size per screen: big, wide and even
-    lines = [(dict(ln, f=(ln["f"][0], sz, ln["f"][2]), tr=-0.01 * sz), t, g) for ln, t, g in CARDS[name]]
-    rows = [(line_mask(ln), t, int(0.24 * sz) if g else 0) for ln, t, g in lines]   # open leading for heavy caps
-    tot = sum(h + g for (m, h), t, g in rows); y = H / 2 - tot / 2 - 20; out = []
-    for (m, h), t, g in rows:
-        y += g; out.append((m, int(W / 2 - m.shape[1] / 2), int(y - 20), t)); y += h
-    return out
+    return block(CARDS[name], CARD_K, gap=int(22 * CARD_K))
 
 def render_card(name, layers, u, D):
-    img = np.zeros((H, W), np.float32)
+    C, A, SH = layers
     rv = SLOW.get(name, FADE_IN)
-    fo = 1 - smooth((u - (D - FADE_OUT)) / FADE_OUT)
-    for m, x, y, t in layers:
-        p = smooth((u - t) / rv)
-        if p <= 0: continue
-        h, w = m.shape
-        img[y:y + h, x:x + w] = np.maximum(img[y:y + h, x:x + w], m * p * fo)
-    sc = 1.0 + 0.05 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))   # fade up first, then grow slowly
-    M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc); img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC)
-    return np.clip(img[..., None] * IVORY * 255, 0, 255).astype(np.uint8)
+    a = smooth(u / rv) * (1 - smooth((u - (D - FADE_OUT)) / FADE_OUT))
+    sc = (1.0 + 0.05 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))) / 1.05   # fade up, then drift forward
+    o = np.zeros((H, W, 3), np.uint8)
+    return place(o, C, A, SH, MARGIN if ALIGN_LEFT else W / 2, H / 2, a, sc)
 
 # ------------------------------------------------------------------ media
 SIZE = {}
