@@ -146,6 +146,8 @@ MEDC = [("v1", 111.3, 114.2), ("v1", 129.7, 136.0), ("v2", 19.0, 23.2)]
 FINALE_SRC = 24.9                                    # v2 "and finally" -> continuous close-up to the end
 FIN_T0 = omap("v2", FINALE_SRC); FIN_T1 = omap("v2", 43.9)
 OUT_T0 = omap("v2", 45.66); OUT_T1 = OUT_T0 + 2.2     # "billion" -> back out to the full conference screen
+if os.environ.get("NO_OUTRO"): OUT_T0 = OUT_T1 = 1e9    # speaker-only render (trailer)
+VSRC = lambda v: os.environ.get("V1SRC", "raw/v1.mp4") if v == "v1" else f"raw/{v}.mp4"   # picture source (audio stays raw)
 ZOOM_T0 = omap("v1", 1.34); ZOOM_T1 = ZOOM_T0 + 2.6    # "19 million" -> push from the layout into the speaker
 SHOT_T = sorted(set([round(o, 3) for o in OFFS])) + [SPEECH]   # every jump = new framing
 PLAN = []
@@ -267,7 +269,7 @@ E_S = text_rgba("CSICON 2026", "small")
 class Reader:                                        # sequential decoder with light temporal denoise (re-seeks if asked to go back)
     def __init__(s, v, start=0):
         s.v = v; s.w, s.h = FSZ[v]; s.f = None
-        s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start / FPS:.3f}", "-i", f"raw/{v}.mp4", "-vf", "fps=50,hqdn3d=1.2:1.0:3:2.5",
+        s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start / FPS:.3f}", "-i", VSRC(v), "-vf", "fps=50,hqdn3d=1.2:1.0:3:2.5",
                                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE, bufsize=10 ** 8)
         s.i = start - 1
     def get(s, i):
