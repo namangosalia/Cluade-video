@@ -20,39 +20,44 @@ def font(path, size, wght=None):
 # card: ("card", name, duration)
 C = lambda f: f"{IN}/csi_speech_cinematic_9x16_{f}.mp4"
 AUDIENCE = os.environ.get("AUDIENCE", f"{IN}/audience.mp4")                 # supplied audience video (2 s), when provided
+# Original conference recordings at native quality (full screen layout, no zoom).  Cut points = the film's approved pieces.
+P5 = lambda a, b: ("clip", "hq/p5.mp4", round(a - 0.561, 3), round(b - 0.561, 3), 0.0, 0.0)   # sharper copy of v1 (0-87 s)
+V1 = lambda a, b: ("clip", "../raw/v1.mp4", a, b, 0.0, 0.0)
+V2 = lambda a, b: ("clip", "../raw/v2.mp4", a, b, 0.0, 0.0)
+P13 = lambda a, b: ("clip", "hq/p1_3.mp4", round(a + 0.784, 3), round(b + 0.784, 3), 0.0, 0.0)  # "Imagine a nation" (v6 timing)
+def fade(ev, fi=0.0, fo=0.0): return ev[:4] + (fi, fo)
 SEQ = [
     # Opening (existing promotional trailer): 2027 ... heart attacks.
     ("clip", f"{IN}/csi_trailer_captions_9x16.mp4", 0.16, 7.24, 0.70, 0.45),
-    # 01 The Human Reality
-    ("clip", C("1_2"), 0.00, 6.10, 0.40, 0.00),
-    ("clip", C("1_1"), 0.00, 3.90, 0.00, 0.90),        # "... age 35."  then a breath, slow fade to black
+    # 01 The Human Reality (no text, no cutaways)
+    fade(P5(63.96, 65.40), fi=0.45),                  # These are not numbers.
+    P5(65.88, 70.32),                                  # These are families ... our communities.
+    P5(55.24, 58.52),                                  # Many had not even reached to age 35.
+    V1(96.30, 99.94), V1(100.78, 101.80), V1(101.96, 103.58), V1(103.78, 104.12),
+    V1(104.58, 108.04), V1(108.22, 111.94), fade(V1(112.12, 114.20), fo=0.45),   # At the age ... without realizing it.
+    # 02 The Challenge
+    ("clip", C("1_6"), 0.00, 7.40, 0.45, 0.00),        # the question (kept as it is)
+    ("clip", AUDIENCE, 0.00, 2.00, 0.00, 0.55),        # audience absorbs the question, fades to black
     ("black", 0.30),
-    ("card", "better", 3.6),
-    # 02 The Human Impact  (audience cutaway on "...contributing towards the economic growth of our nation", speaker audio continues)
-    ("clip", f"{OUTD}/csi_section_careers_9x16.mp4", 0.00, 15.88, 0.50, 0.00, [(6.50, AUDIENCE, 0.00, 2.62, 0.35)]),
-    # 03 The Scientific Challenge
-    ("clip", C("1_6"), 0.00, 7.90, 0.00, 0.90),        # the question settles, fade to black
-    ("black", 0.30),
-    ("card", "challenge", 3.9),
-    ("clip", C("1_4"), 0.00, 1.40, 0.45, 0.00),        # Something has to change.
-    # 04 The Vision
-    ("clip", f"{OUTD}/csi_section_imagine_9x16.mp4", 0.00, 8.80, 0.00, 1.00),
-    ("black", 0.30),
-    ("card", "nations", 3.8),
-    # 05 The Purpose
-    ("clip", C("1_8_1"), 0.00, 7.78, 0.50, 0.90),
-    ("black", 0.30),
-    ("card", "heartpass", 3.9),
-    # 06 The Legacy
-    ("clip", C("1_9_1"), 0.00, 5.40, 0.50, 0.00),
-    ("clip", C("2_1"), 0.00, 10.00, 0.00, 1.00),      # ... save a billion lives.   (cut before "Thank you")
-    ("black", 0.40),
-    ("card", "generations", 3.8),
+    ("card", "challenge", 3.6),
+    # 03 The Vision (no text)
+    fade(P5(71.62, 73.40), fi=0.45),                   # Something has to change.  (+ natural pause)
+    P13(0.04, 0.84), P13(0.92, 2.08), P13(2.84, 4.08), P13(9.36, 10.30), P13(5.86, 6.34), P13(11.08, 11.92),
+    fade(P13(12.20, 15.46), fo=0.0),                   # Imagine a nation ... years after years.
+    # 04 The Purpose
+    fade(V2(16.24, 18.34), fi=0.0),                    # And our people require your help.
+    fade(V2(19.02, 24.80), fo=1.00),                   # We need to work together ... because it does.  (words resonate, fade)
+    ("black", 0.35),
+    ("card", "heartpass", 3.4),
+    # 05 The Legacy
+    fade(V2(28.24, 34.38), fi=0.50),                   # Ten years after this ... let them remember
+    V2(36.64, 43.56),                                  # 2027 a year where India changed ... heart attacks.
+    fade(V2(43.96, 46.60), fo=1.00),                   # Let's together save a billion lives.  (before "Thank you")
     ("black", 0.90),                                   # brief cinematic pause
     ("card", "final", 8.6),                            # ~4.5 s full hold, then fade to black
     ("black", 0.60),
 ]
-AUD_TAIL = {C("2_1"): 9.86, C("1_1"): 3.30, C("1_6"): 7.30, C("1_8_1"): 7.20, f"{IN}/csi_trailer_captions_9x16.mp4": 7.20}   # audio ends here (before the next word)
+AUD_TAIL = {C("1_6"): 7.30, f"{IN}/csi_trailer_captions_9x16.mp4": 7.20}   # audio ends here (before the next word)
 
 def dur(f):
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True).stdout)
@@ -72,8 +77,7 @@ CARDS = {   # (line, start delay, gap above)
     "better": [(WL("There Had to Be"), 0.25, 0), (YL("A BETTER WAY."), 0.80, 26)],
     "nations": [(WL("From Individual Hearts."), 0.25, 0),
                 (YL("TO THE HEALTH"), 0.80, 26), (YL("OF NATIONS."), 1.15, -6)],
-    "heartpass": [(YL("EVERY HEART"), 0.25, 0), (YL("MATTERS."), 0.55, -6),
-                  (L("HeartPass. For Life.", SPEC(F_INB, 60), 1), 1.35, 40)],
+    "heartpass": [(L("Every Heart Matters.", SPEC(F_CORM, 118, 700), 1, col=(216, 199, 174)), 0.40, 0)],   # Muted Champagne #D8C7AE
     "generations": [(WL("For the Generations"), 0.25, 0), (YL("THAT FOLLOW."), 0.80, 26)],
     "final": [(L("LET'S SAVE A", SPEC(F_BAR, 130), 3), 0.35, 0),
               (YL("BILLION LIVES.", 170), 0.95, -4),
@@ -167,6 +171,7 @@ def main():
             if tail is not None:
                 k = int((tail - a) * SR); env[k:] = 0; env[max(0, k - 2400):k] *= np.linspace(1, 0, min(k, 2400))
             if fi: k = int(min(fi, 0.12) * SR); env[:k] *= np.linspace(0, 1, k)
+            else: env[:240] *= np.linspace(0, 1, 240)
             env[-240:] *= np.linspace(1, 0, 240)
             audio.append(au * env[:, None])
             if not preview:
