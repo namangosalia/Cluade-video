@@ -95,8 +95,13 @@ ROLES = {
              "big":  ("../fonts/Montserrat.ttf", 140, 800, BLUE, -0.01, True),
              "hi":   ("../fonts/Montserrat.ttf", 150, 800, BLUE, -0.01, True),
              "huge": ("../fonts/Montserrat.ttf", 250, 800, BLUE, -0.01, True),
-             "brand": ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, False)}}[STYLE]
-ALIGN_LEFT = STYLE == "blue"                           # the reference look sits left-aligned
+             "brand": ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, False),
+             "card":  ("../fonts/Montserrat.ttf", 118, 800, BLUE, -0.005, True),
+             "cap":   ("../fonts/Montserrat.ttf", 84, 800, BLUE, 0.0, True),
+             "capb":  ("../fonts/Montserrat.ttf", 100, 800, BLUE, 0.0, True),
+             "num":   ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, True),
+             "yr":    ("../fonts/Montserrat.ttf", 240, 800, BLUE, -0.01, True)}}[STYLE]
+ALIGN_LEFT = False
 MARGIN = 62
 
 CARDS = {   # screens: rows of (role, text)
@@ -109,6 +114,15 @@ CARDS = {   # screens: rows of (role, text)
     "billion":   [("lead", "Let's save a"), ("hi", "Billion Lives.")],
     "brand":     [("brand", "AnginaX")],
 }
+if STYLE == "blue":   # cinematic message screens: centred lines, one bold blue voice, slow push-in (not the caption layout)
+    CARDS = {"leading":   [("card", "A Man Leading"), ("card", "the Change")],
+             "how":       [("card", "In How the World"), ("card", "Prevents"), ("card", "Heart Attacks.")],
+             "heart":     [("card", "Every Heart"), ("card", "Matters.")],
+             "question1": [("card", "One Question.")],
+             "question2": [("card", "Challenging"), ("card", "Decades of"), ("card", "Conventional"), ("card", "Thinking.")],
+             "history":   [("card", "History Is Ours"), ("card", "to Change.")],
+             "billion":   [("card", "Let's Save a"), ("card", "Billion Lives.")],
+             "brand":     [("brand", "AnginaX")]}
 CARD_K = 1.25                                          # screens are set larger than on-video captions
 SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
@@ -123,6 +137,14 @@ CAPS = [(AGE, 2.24, 3.75, [("lead", "Below age"), ("huge", "50")]), (AGE, 5.78, 
         (SRC, 34.58, 37.40, [("lead", "Tremendous opportunity"), ("big", "India")]), (SRC, 39.60, 41.10, [("big", "Our People"), ("lead", "Require your help")]),
         (SRC, 41.94, 42.90, [("lead", "Work"), ("big", "Together")]), (SRC, 44.16, 45.45, [("lead", "Our future"), ("ital", "depends on us")]),
         (SRC, 52.38, 54.10, [("lead", "Let them remember"), ("huge", "2027")]), (SRC, 60.52, 62.10, [("lead", "Save a"), ("hi", "Billion Lives")])]
+if STYLE == "blue":   # the captions of the approved cut (same words and timing), in the bold blue font
+    CAPS = [(AGE, 2.24, 3.75, [("cap", "< Age"), ("num", "50")]), (AGE, 5.78, 7.00, [("cap", "Age"), ("num", "35")]),
+            (SRC, 2.32, 3.38, [("capb", "Families")]), (SRC, 3.42, 3.96, [("cap", "Brothers")]), (SRC, 3.98, 4.62, [("cap", "Sisters")]),
+            (SRC, 4.66, 5.02, [("cap", "Friends")]), (SRC, 5.04, 5.40, [("cap", "Colleagues")]), (SRC, 5.42, 6.35, [("cap", "Communities")]),
+            (SRC, 12.04, 13.00, [("cap", "Careers")]), (SRC, 15.04, 16.25, [("capb", "Families")]), (SRC, 17.92, 20.10, [("cap", "Economic"), ("cap", "Growth")]),
+            (SRC, 23.68, 25.95, [("cap", "Without"), ("cap", "Realizing It")]), (SRC, 33.00, 34.25, [("cap", "Episodically?")]),
+            (SRC, 34.58, 37.40, [("capb", "India")]), (SRC, 39.60, 41.10, [("capb", "Our People")]), (SRC, 41.94, 42.90, [("cap", "Work"), ("cap", "Together")]),
+            (SRC, 44.16, 45.45, [("cap", "Our Future")]), (SRC, 52.38, 54.10, [("yr", "2027")]), (SRC, 60.52, 62.10, [("cap", "A Billion"), ("cap", "Lives")])]
 CAP_Y = 0.66                                             # at his tie, below the face
 
 def row_mask(role, text, k=1.0, limit=None):
@@ -144,26 +166,27 @@ def row_mask(role, text, k=1.0, limit=None):
     im = im.resize((im.width // S, im.height // S), Image.LANCZOS)
     return np.asarray(im).astype(np.float32) / 255, bot - top, col, size
 
-def block(rows, k=1.0, gap=None):
+def block(rows, k=1.0, gap=None, left=None):
     """Lay rows out into an RGB colour plane + alpha, centred or left-aligned."""
     R = [row_mask(r, t, k) for r, t in rows]; pad = 30
     g = gap if gap is not None else int(18 * k)
     wmax = max(m.shape[1] for m, *_ in R); hsum = sum(h for _, h, _, _ in R) + g * (len(R) - 1) + 2 * pad
     A = np.zeros((hsum, wmax), np.float32); C = np.zeros((hsum, wmax, 3), np.float32); y = 0
     for m, h, col, _ in R:
-        x = 0 if ALIGN_LEFT else (wmax - m.shape[1]) // 2
+        x = 0 if (ALIGN_LEFT if left is None else left) else (wmax - m.shape[1]) // 2
         sub = A[y:y + m.shape[0], x:x + m.shape[1]]; upd = m > sub
         C[y:y + m.shape[0], x:x + m.shape[1]][upd] = np.array(col[::-1], np.float32) / 255
         A[y:y + m.shape[0], x:x + m.shape[1]] = np.maximum(sub, m); y += h + g
     SH = np.clip(cv2.GaussianBlur(A, (0, 0), 9) * 0.85, 0, 1)   # soft drop shadow, as in the reference looks
     return C, A, SH
 
-def place(o, C, A, SH, cx, cy, a, sc=1.0):
+def place(o, C, A, SH, cx, cy, a, sc=1.0, left=None):
+    left = ALIGN_LEFT if left is None else left
     """Composite a block onto frame o (uint8 BGR); (cx, cy) = anchor (left edge or centre x, centre y)."""
     if sc != 1.0:
         nw, nh = max(1, int(A.shape[1] * sc)), max(1, int(A.shape[0] * sc))
         C = cv2.resize(C, (nw, nh), interpolation=cv2.INTER_AREA); A = cv2.resize(A, (nw, nh), interpolation=cv2.INTER_AREA); SH = cv2.resize(SH, (nw, nh), interpolation=cv2.INTER_AREA)
-    h, w = A.shape; x = int(cx - 30 if ALIGN_LEFT else cx - w / 2); y = int(cy - h / 2)
+    h, w = A.shape; x = int(cx - 30 if left else cx - w / 2); y = int(cy - h / 2)
     xa, ya, xb, yb = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
     if xb <= xa or yb <= ya: return o
     a_ = A[ya - y:yb - y, xa - x:xb - x, None] * a; sh = SH[ya - y:yb - y, xa - x:xb - x, None] * a
@@ -176,20 +199,24 @@ def draw_caption(o, src, s):
     for i, (c_src, t0, t1, rows) in enumerate(CAPS):
         if c_src == src and t0 - 0.02 <= s < t1 + 0.22:
             a = smooth((s - t0 + 0.02) / 0.22) * (1 - smooth((s - t1) / 0.22))
-            if i not in _capc: _capc[i] = block(rows)
+            if i not in _capc: _capc[i] = block(rows, gap=30)
             sc = (1 + 0.05 * smooth((s - t0) / max(0.4, t1 - t0 + 0.2))) / 1.05   # subtle 100% -> 105%
             o = place(o, *_capc[i], MARGIN if ALIGN_LEFT else W / 2, H * CAP_Y, a, sc)
     return o
 
+CARD_CENTER = STYLE == "blue"
 def build_card(name):
+    if CARD_CENTER: return block(CARDS[name], 1.0, gap=26, left=False)
     return block(CARDS[name], CARD_K, gap=int(22 * CARD_K))
 
 def render_card(name, layers, u, D):
     C, A, SH = layers
     rv = SLOW.get(name, FADE_IN)
     a = smooth(u / rv) * (1 - smooth((u - (D - FADE_OUT)) / FADE_OUT))
-    sc = (1.0 + 0.05 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))) / 1.05   # fade up, then drift forward
+    zk = 0.10 if CARD_CENTER else 0.05                  # cinematic push-in on the message screens
+    sc = (1.0 + zk * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))) / (1 + zk)
     o = np.zeros((H, W, 3), np.uint8)
+    if CARD_CENTER: return place(o, C, A, SH, W / 2, H / 2, a, sc, left=False)
     return place(o, C, A, SH, MARGIN if ALIGN_LEFT else W / 2, H / 2, a, sc)
 
 # ------------------------------------------------------------------ media
