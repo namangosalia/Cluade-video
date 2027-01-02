@@ -8,10 +8,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 W, H, FPS, SR = 1080, 1920, 30, 48000
-SRC = "in.mp4"
+SRC = "in2.mp4"                                         # finalized edit v2 (no "Imagine a nation", no fades)
 TMP = "../.tmp/t2"; os.makedirs(TMP, exist_ok=True)
 F_CORM, F_CINZEL = "../fonts/Cormorant.ttf", "../fonts/Cinzel.ttf"
-IVORY = np.array([0xE6, 0xEF, 0xF2], np.float32) / 255          # #F2EFE6 in BGR
+IVORY = np.array([0xF5, 0xF3, 0xF1], np.float32) / 255          # Platinum white #F1F3F5 (BGR)
 
 def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 
@@ -20,22 +20,24 @@ def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 #   video: plays source a..b; then holds the last frame for pause+fade_out while fading to black;
 #   audio_until lets the speech run on under the held/fading frame (else silence after b).
 SEQ = [
-    ("black", 0.6),
-    ("card", "leading", 3.2), ("black", 0.25),
-    ("card", "how", 3.6), ("black", 0.35),
-    ("video", 0.00, 26.06, 1.0, 0.00, 0.80, None),     # ... cardiovascular disease without realizing it.
-    ("black", 0.35),
-    ("card", "heart", 3.2), ("black", 0.35),
-    ("video", 26.06, 34.31, 0.9, 0.55, 0.90, None),    # Something has to change ... assess it episodically?  (dramatic pause)
-    ("black", 0.35),
-    ("card", "question", 4.4), ("black", 0.35),
-    ("video", 34.31, 70.90, 0.9, 0.00, 2.05, 72.90),   # Imagine a nation ... save a billion lives. Thank you.
-    ("black", 0.9),
-    ("card", "history", 3.6), ("black", 0.5),
-    ("card", "billion", 3.8), ("black", 0.6),
-    ("card", "brand", 4.6),
-    ("black", 0.9),
+    ("black", 0.25),
+    ("card", "leading", 1.65), ("black", 0.10),
+    ("card", "how", 1.75), ("black", 0.12),
+    ("video", 0.00, 26.03, 0.40, 0.00, 0.35, None),    # ... cardiovascular disease without realizing it.
+    ("black", 0.10),
+    ("card", "heart", 1.60), ("black", 0.10),
+    ("video", 26.03, 34.27, 0.40, 0.30, 0.35, None),   # Something has to change ... assess it episodically?  (brief pause)
+    ("black", 0.10),
+    ("card", "question", 1.75), ("black", 0.10),
+    ("video", 34.27, 61.45, 0.40, 0.00, 1.80, 63.20),  # India has tremendous opportunity ... save a billion lives. Thank you.
+    ("black", 0.45),
+    ("card", "history", 1.75), ("black", 0.15),
+    ("card", "billion", 1.75), ("black", 0.20),
+    ("card", "brand", 2.40),
+    ("black", 0.60),
 ]
+DISSOLVE = [6.43, 9.43, 27.27, 39.57, 47.17]          # clip joins inside the edit -> soft dissolve instead of a hard cut
+DISS_D = 0.40
 
 # ------------------------------------------------------------------ camera drift (source time -> zoom)
 BUILD0, BUILD1 = 56.7, 68.8                            # "Ten years after this" ... "heart attacks."
@@ -56,19 +58,19 @@ def font(path, size, wght=None):
     f = ImageFont.truetype(path, size)
     if wght: f.set_variation_by_axes([wght])
     return f
-def SER(t, sz=96, w=600, tr=1): return dict(t=t, f=(F_CORM, sz, w), tr=tr)      # elegant serif
-def CAP(t, sz=96, w=600, tr=10): return dict(t=t, f=(F_CINZEL, sz, w), tr=tr)   # carved capitals
-CARDS = {   # lines: (line, reveal start, gap above)
-    "leading": [(SER("A Man Leading", 104), 0.35, 0), (SER("the Change", 104), 0.85, 14)],
-    "how": [(SER("In How the World", 92), 0.35, 0), (SER("Prevents Heart Attacks.", 92), 0.85, 14)],
-    "heart": [(SER("Every Heart Matters.", 110), 0.40, 0)],
-    "question": [(SER("One Question.", 112, 600), 0.35, 0),
-                 (SER("Challenging Decades of", 74, 500), 1.25, 44), (SER("Conventional Thinking.", 74, 500), 1.55, 10)],
-    "history": [(CAP("HISTORY IS OURS", 88, 600, 12), 0.40, 0), (CAP("TO CHANGE.", 88, 600, 12), 0.95, 18)],
-    "billion": [(CAP("LET'S SAVE A", 96, 700, 12), 0.40, 0), (CAP("BILLION LIVES.", 96, 700, 12), 0.95, 20)],
-    "brand": [(SER("AnginaX", 150, 600, 6), 0.50, 0)],
+def CZ(t, sz=120, w=600): return dict(t=t, f=(F_CINZEL, sz, w), tr=round(sz * 0.07))   # Cinzel, slightly wide spacing
+CARDS = {   # lines: (line, reveal start, gap above) -- reveals are quick: each screen lives 1.5-1.75 s
+    "leading": [(CZ("A Man Leading", 118), 0.05, 0), (CZ("the Change", 118), 0.25, 18)],
+    "how": [(CZ("In How the World", 104), 0.05, 0), (CZ("Prevents", 104), 0.22, 16), (CZ("Heart Attacks.", 104), 0.39, 16)],
+    "heart": [(CZ("Every Heart", 128), 0.05, 0), (CZ("Matters.", 128), 0.25, 18)],
+    "question": [(CZ("One Question.", 124), 0.05, 0),
+                 (CZ("Challenging Decades of", 74), 0.35, 40), (CZ("Conventional Thinking.", 74), 0.50, 12)],
+    "history": [(CZ("HISTORY IS OURS", 112, 700), 0.05, 0), (CZ("TO CHANGE.", 112, 700), 0.25, 20)],
+    "billion": [(CZ("LET'S SAVE A", 118, 700), 0.05, 0), (CZ("BILLION LIVES.", 118, 700), 0.25, 20)],
+    "brand": [(CZ("AnginaX", 150, 700), 0.15, 0)],
 }
-SLOW = {"brand": 1.8}                                  # slower, more elegant reveal for the brand
+SLOW = {"brand": 0.9}
+FADE_IN, FADE_OUT = 0.45, 0.38
 
 def line_mask(ln):
     path, size, wght = ln["f"]; tr = ln["tr"]; S = 2
@@ -93,15 +95,14 @@ def build_card(name):
 
 def render_card(name, layers, u, D):
     img = np.zeros((H, W), np.float32)
-    rv = SLOW.get(name, 1.1)
-    fo = 1 - smooth((u - (D - 0.9)) / 0.9)
+    rv = SLOW.get(name, FADE_IN)
+    fo = 1 - smooth((u - (D - FADE_OUT)) / FADE_OUT)
     for m, x, y, t in layers:
         p = smooth((u - t) / rv)
         if p <= 0: continue
-        mm = cv2.GaussianBlur(m, (0, 0), (1 - p) * 3.0) if p < 0.9 else m
-        h, w = mm.shape; yy = y + int(round((1 - p) * 10))
-        img[yy:yy + h, x:x + w] = np.maximum(img[yy:yy + h, x:x + w], mm * p * fo)
-    sc = 1.0 + (0.035 if name == "brand" else 0.02) * u / D      # subtle text scaling
+        h, w = m.shape
+        img[y:y + h, x:x + w] = np.maximum(img[y:y + h, x:x + w], m * p * fo)
+    sc = 1.0 + 0.09 * (u / D)                          # slow cinematic push-in on the words
     M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc); img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC)
     return np.clip(img[..., None] * IVORY * 255, 0, 255).astype(np.uint8)
 
@@ -153,8 +154,15 @@ def main():
             out_a.append(au2)
             if enc:
                 last = None
+                prev = None; held = {}
                 for i, fr in enumerate(frames(a, b)):
                     s = a + i / FPS; g = smooth((i / FPS) / fi) if fi else 1.0
+                    for c in DISSOLVE:                  # freeze the outgoing shot and melt it into the incoming one
+                        if a < c < b and c <= s < c + DISS_D:
+                            if c not in held: held[c] = prev
+                            k = smooth((s - c) / DISS_D)
+                            if held[c] is not None: fr = (held[c].astype(np.float32) * (1 - k) + fr.astype(np.float32) * k).astype(np.uint8)
+                    if not any(c <= s < c + DISS_D for c in DISSOLVE): prev = fr
                     o = camera(fr, s); last = (fr, s)
                     enc.stdin.write((o.astype(np.float32) * g).astype(np.uint8).tobytes() if g < 0.999 else o.tobytes())
                 fr, s = last
