@@ -11,6 +11,7 @@ W, H, FPS, SR = 1080, 1920, 30, 48000
 SRC = "in2.mp4"                                         # finalized edit v2 (no "Imagine a nation", no fades)
 TMP = "../.tmp/t2"; os.makedirs(TMP, exist_ok=True)
 F_CORM, F_CINZEL = "../fonts/Cormorant.ttf", "../fonts/Cinzel.ttf"
+F_SANS = "../fonts/Montserrat.ttf"                      # Gotham-style geometric sans (Gotham itself is commercial)
 IVORY = np.array([0xF5, 0xF3, 0xF1], np.float32) / 255          # Platinum white #F1F3F5 (BGR)
 
 def smooth(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
@@ -76,7 +77,7 @@ def font(path, size, wght=None):
     f = ImageFont.truetype(path, size)
     if wght: f.set_variation_by_axes([wght])
     return f
-def CZ(t, sz=120, w=600): return dict(t=t, f=(F_CINZEL, sz, w), tr=round(sz * 0.07))   # Cinzel, slightly wide spacing
+def CZ(t, sz=120, w=700): return dict(t=t, f=(F_SANS, sz, 700), tr=round(sz * 0.03))    # Bold 700, letter spacing +3%
 CARDS = {   # lines: (line, reveal start, gap above) -- reveals are quick: each screen lives 1.5-1.75 s
     "leading": [(CZ("A Man Leading", 118), 0.0, 0), (CZ("the Change", 118), 0.0, 18)],
     "how": [(CZ("In How the World", 104), 0.0, 0), (CZ("Prevents", 104), 0.0, 16), (CZ("Heart Attacks.", 104), 0.0, 16)],
@@ -91,13 +92,13 @@ SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
 
 # key-word captions: (source, start, end, text) in source time
-CAPS = [(AGE, 2.24, 3.75, "< AGE\n^50"), (AGE, 5.78, 7.00, "AGE\n^35"),
-        (SRC, 2.32, 3.38, "*FAMILIES"), (SRC, 3.42, 3.96, "BROTHERS"), (SRC, 3.98, 4.62, "SISTERS"),
-        (SRC, 4.66, 5.02, "FRIENDS"), (SRC, 5.04, 5.40, "COLLEAGUES"), (SRC, 5.42, 6.35, "COMMUNITIES"),
-        (SRC, 12.04, 13.00, "CAREERS"), (SRC, 15.04, 16.25, "*FAMILIES"), (SRC, 17.92, 20.10, "ECONOMIC\nGROWTH"),
-        (SRC, 23.68, 25.95, "WITHOUT\nREALIZING IT"), (SRC, 33.00, 34.25, "EPISODICALLY?"),
-        (SRC, 34.58, 37.40, "*INDIA"), (SRC, 39.60, 41.10, "*OUR PEOPLE"), (SRC, 41.94, 42.90, "WORK\nTOGETHER"), (SRC, 44.16, 45.45, "OUR FUTURE"),
-        (SRC, 52.38, 54.10, "**2027"), (SRC, 60.52, 62.10, "A BILLION\nLIVES")]
+CAPS = [(AGE, 2.24, 3.75, "< Age\n^50"), (AGE, 5.78, 7.00, "Age\n^35"),
+        (SRC, 2.32, 3.38, "*Families"), (SRC, 3.42, 3.96, "Brothers"), (SRC, 3.98, 4.62, "Sisters"),
+        (SRC, 4.66, 5.02, "Friends"), (SRC, 5.04, 5.40, "Colleagues"), (SRC, 5.42, 6.35, "Communities"),
+        (SRC, 12.04, 13.00, "Careers"), (SRC, 15.04, 16.25, "*Families"), (SRC, 17.92, 20.10, "Economic\nGrowth"),
+        (SRC, 23.68, 25.95, "Without\nRealizing It"), (SRC, 33.00, 34.25, "Episodically?"),
+        (SRC, 34.58, 37.40, "*India"), (SRC, 39.60, 41.10, "*Our People"), (SRC, 41.94, 42.90, "Work\nTogether"), (SRC, 44.16, 45.45, "Our Future"),
+        (SRC, 52.38, 54.10, "**2027"), (SRC, 60.52, 62.10, "A Billion\nLives")]
 CAP_Y = 0.66                                             # at his tie, below the face
 _capc = {}
 def cap_img(text):
@@ -111,7 +112,7 @@ def cap_img(text):
         w_ = max(r.shape[1] for r in rows); m = np.zeros((sum(r.shape[0] for r in rows) - 14 * (len(rows) - 1), w_), np.float32); y_ = 0
         for r in rows:
             x_ = (w_ - r.shape[1]) // 2; m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]] = np.maximum(m[y_:y_ + r.shape[0], x_:x_ + r.shape[1]], r); y_ += r.shape[0] - 14
-        sh = np.clip(cv2.GaussianBlur(cv2.dilate(m, np.ones((5, 5), np.uint8)), (0, 0), 7) * 1.4, 0, 1)   # soft dark shadow (not a colour)
+        sh = np.zeros_like(m)                              # no glow, shadow or outline
         _capc[text] = (m, sh)
     return _capc[text]
 def draw_caption(o, src, s):
@@ -119,12 +120,12 @@ def draw_caption(o, src, s):
         if c_src == src and t0 - 0.02 <= s < t1 + 0.22:
             a = smooth((s - t0 + 0.02) / 0.22) * (1 - smooth((s - t1) / 0.22))
             m, sh = cap_img(text); h, w = m.shape
-            sc = 0.94 + 0.06 * smooth((s - t0) / 0.5)
+            sc = (1 + 0.05 * smooth((s - t0) / max(0.4, t1 - t0 + 0.2))) / 1.05   # subtle 100% -> 105%
             if sc < 0.999:
                 m = cv2.resize(m, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA); sh = cv2.resize(sh, m.shape[::-1], interpolation=cv2.INTER_AREA); h, w = m.shape
             x, y = int(W / 2 - w / 2), int(H * CAP_Y - h / 2)
             reg = o[y:y + h, x:x + w].astype(np.float32)
-            reg = reg * (1 - 0.62 * sh[..., None] * a)
+            pass
             reg = reg * (1 - m[..., None] * a) + (m[..., None] * a) * IVORY * 255
             o[y:y + h, x:x + w] = np.clip(reg, 0, 255).astype(np.uint8)
     return o
@@ -159,7 +160,7 @@ def render_card(name, layers, u, D):
         if p <= 0: continue
         h, w = m.shape
         img[y:y + h, x:x + w] = np.maximum(img[y:y + h, x:x + w], m * p * fo)
-    sc = 1.0 + 0.10 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))   # fade up first, then grow slowly
+    sc = 1.0 + 0.05 * (0.35 * (u / D) + 0.65 * smooth((u - 0.25) / (D - 0.25)))   # fade up first, then grow slowly
     M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc); img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC)
     return np.clip(img[..., None] * IVORY * 255, 0, 255).astype(np.uint8)
 
