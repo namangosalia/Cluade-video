@@ -36,8 +36,7 @@ SEQ = [   # every message: 2 s in total (words fade up, then slowly grow toward 
     ("black", 0.30),
     ("card", "history", 2.0),
     ("card", "billion", 2.0),
-    ("card", "brand", 2.6),
-    ("black", 0.50),
+    ("card", "brand", 2.6) if os.environ.get("STYLE", "gold") != "blue" else ("card", "cta", 3.4),
 ]
 DISSOLVE = [27.27, 39.57, 47.17]                # clip joins inside the edit -> soft dissolve instead of a hard cut
 DISS_D = 0.40
@@ -98,6 +97,8 @@ ROLES = {
              "brand": ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, False),
              "card":  ("../fonts/Montserrat.ttf", 118, 800, BLUE, -0.005, True),
              "cap":   ("../fonts/Montserrat.ttf", 84, 800, BLUE, 0.0, True),
+             "cta_s": (INTER + "Inter-SemiBold.otf", 46, None, (40, 52, 66), 0.22, True),
+             "cta":   ("../fonts/Montserrat.ttf", 150, 800, (24, 132, 214), -0.01, False),
              "capb":  ("../fonts/Montserrat.ttf", 100, 800, BLUE, 0.0, True),
              "num":   ("../fonts/Montserrat.ttf", 170, 800, BLUE, -0.01, True),
              "yr":    ("../fonts/Montserrat.ttf", 240, 800, BLUE, -0.01, True)}}[STYLE]
@@ -122,7 +123,8 @@ if STYLE == "blue":   # cinematic message screens: centred lines, one bold blue 
              "question2": [("card", "Challenging"), ("card", "Decades of"), ("card", "Conventional"), ("card", "Thinking.")],
              "history":   [("card", "History Is Ours"), ("card", "to Change.")],
              "billion":   [("card", "Let's Save a"), ("card", "Billion Lives.")],
-             "brand":     [("brand", "AnginaX")]}
+             "brand":     [("brand", "AnginaX")],
+             "cta":       [("cta_s", "Learn More"), ("cta", "anginaX.ai")]}
 CARD_K = 1.25                                          # screens are set larger than on-video captions
 SLOW = {"brand": 0.8}
 FADE_IN, FADE_OUT = 0.50, 0.40
@@ -205,12 +207,70 @@ def draw_caption(o, src, s):
     return o
 
 CARD_CENTER = STYLE == "blue"
+_r2 = np.sqrt(((_xx - W / 2) / W) ** 2 + ((_yy - H / 2) / H) ** 2)
+_rc = np.sqrt((_xx - W / 2) ** 2 + (_yy - H / 2) ** 2) / H               # round distance from centre
+LIGHT = np.clip(1.0 - 0.10 * (_r2 / 0.7) ** 2, 0.86, 1.0).astype(np.float32)   # white page, brightest at the centre
 def build_card(name):
     if CARD_CENTER: return block(CARDS[name], 1.0, gap=26, left=False)
     return block(CARDS[name], CARD_K, gap=int(22 * CARD_K))
 
+# ------------------------------------------------------------------ end CTA: HeartPass icon + "Get Your HeartPass(TM)"
+CTA_BLUE = np.array([0xEF, 0x8D, 0x5B], np.float32) / 255           # #5B8DEF (BGR)
+def _cta_layers():
+    S = 3; R = 150; cx, cy = W // 2, int(H * 0.455)
+    # thin ring
+    im = Image.new("L", (W * S, H * S), 0); d = ImageDraw.Draw(im)
+    d.ellipse([(cx - R) * S, (cy - R) * S, (cx + R) * S, (cy + R) * S], outline=255, width=int(2.2 * S))
+    ring = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    # rounded-square app icon with a soft top-to-bottom blue gradient
+    q = 74; im = Image.new("L", (W * S, H * S), 0); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([(cx - q) * S, (cy - q) * S, (cx + q) * S, (cy + q) * S], radius=30 * S, fill=255)
+    icon = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    g = np.clip((np.arange(H, dtype=np.float32) - (cy - q)) / (2 * q), 0, 1)[:, None, None]
+    top, bot = np.array([0xF2, 0xA2, 0x72], np.float32) / 255, np.array([0xE6, 0x7E, 0x4A], np.float32) / 255   # #72A2F2 -> #4A7EE6
+    icol = top * (1 - g) + bot * g
+    # white heart
+    t = np.linspace(0, 2 * np.pi, 400); hx = 16 * np.sin(t) ** 3; hy = -(13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t))
+    k = 2.55; pts = [((cx + x * k) * S, (cy + 4 + y * k) * S) for x, y in zip(hx, hy)]
+    im = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(im).polygon(pts, fill=255)
+    heart = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    # text: "Get Your " white + "HeartPass" blue + superscript TM
+    f = font("../fonts/Montserrat.ttf", 68 * S, 700); fs = font("../fonts/Montserrat.ttf", 30 * S, 600)
+    a_, b_, tm = "Get Your ", "HeartPass", "TM"
+    wa, wb, wt = f.getlength(a_), f.getlength(b_), fs.getlength(tm)
+    x0 = (W * S - (wa + wb + wt + 4 * S)) / 2; ty = int(cy + R + 95) * S; bb = f.getbbox("H")
+    mw = Image.new("L", (W * S, H * S), 0); mb = Image.new("L", (W * S, H * S), 0)
+    ImageDraw.Draw(mw).text((x0, ty - bb[1]), a_, font=f, fill=255)
+    ImageDraw.Draw(mb).text((x0 + wa, ty - bb[1]), b_, font=f, fill=255)
+    ImageDraw.Draw(mb).text((x0 + wa + wb + 4 * S, ty - bb[1] - 6 * S), tm, font=fs, fill=255)
+    tw = np.asarray(mw.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    tb = np.asarray(mb.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    return dict(cx=cx, cy=cy, R=R, ring=ring, icon=icon, icol=icol, heart=heart, tw=tw, tb=tb)
+_CTA = {}
+def render_cta(u, D):
+    if not _CTA: _CTA.update(_cta_layers())
+    L = _CTA; cx, cy, R = L["cx"], L["cy"], L["R"]
+    a1 = smooth(u / 0.7); a2 = smooth((u - 0.45) / 0.6)              # mark first, then the words
+    img = np.zeros((H, W, 3), np.float32)
+    img += L["ring"][..., None] * np.array([0.78, 0.66, 0.55], np.float32) * 0.75 * a1    # cool blue-grey ring
+    # glowing point of light travelling around the ring (starts at the top)
+    ang = -np.pi / 2 + 2 * np.pi * smooth(u / D); px, py = cx + R * np.cos(ang), cy + R * np.sin(ang)
+    d2 = (_xx - px) ** 2 + (_yy - py) ** 2
+    glow = (np.exp(-d2 / (2 * 7.0 ** 2)) + 0.55 * np.exp(-d2 / (2 * 22.0 ** 2)))[..., None]
+    img = img + glow * (CTA_BLUE * 0.9 + 0.25) * a1
+    ia = L["icon"][..., None] * a1
+    img = img * (1 - ia) + L["icol"] * ia
+    ha = L["heart"][..., None] * a1; img = img * (1 - ha) + ha
+    img = img * (1 - L["tw"][..., None] * a2) + L["tw"][..., None] * a2
+    tb = L["tb"][..., None] * a2; img = img * (1 - tb) + CTA_BLUE * tb
+    sc = 0.965 + 0.035 * smooth(u / D)                                # gentle forward drift
+    M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc)
+    img = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC)
+    return np.clip(img * 255, 0, 255).astype(np.uint8)
+
 def render_card(name, layers, u, D):
     C, A, SH = layers
+    if name == "cta": return render_cta(u, D)
     rv = SLOW.get(name, FADE_IN)
     a = smooth(u / rv) * (1 - smooth((u - (D - FADE_OUT)) / FADE_OUT))
     zk = 0.10 if CARD_CENTER else 0.05                  # cinematic push-in on the message screens
